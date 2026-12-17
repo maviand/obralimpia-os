@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Clientes</h1>
+<p class="sub">Los clientes nacen en el CRM al ganar un prospecto. Crédito, estado y prepago los cambia Mario (o el supervisor si lo tiene delegado).</p>
+<table><tr><th>Cliente</th><th>RNC</th><th>Contrato</th><th>Facturación</th><th>Límite</th><th class="derecha">Saldo</th><th>Días vencido</th><th>Estado</th></tr>
+{% for f in filas %}{% set c = f.c %}
+<tr><td><a href="/clientes/{{ c.id }}">{{ c.nombre }}</a>{% if c.parte_vinculada %} <span class="etq azul">vinculada</span>{% endif %}{% if c.es_prueba %} <span class="etq naranja">prueba</span>{% endif %}</td>
+<td>{{ c.rnc or "" }}{% if c.rnc and not c.rnc_validado %} <span class="nota">sin validar</span>{% endif %}</td>
+<td>{{ f.contrato.numero if f.contrato else "—" }}</td><td>{{ c.facturacion }}</td><td>{{ c.limite_credito|rd }}</td>
+<td class="derecha">{{ f.saldo|rd }}</td><td class="{{ 'mal' if f.vencido > 30 }}">{{ f.vencido if f.vencido > 0 else "" }}</td>
+<td><span class="etq {{ c.estado|etq }}">{{ c.estado }}</span></td></tr>
+{% else %}<tr><td colspan="8" class="vacio">Aún no hay clientes.</td></tr>{% endfor %}
+</table>
+{% endblock %}

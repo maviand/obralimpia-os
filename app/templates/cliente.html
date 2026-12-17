@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block contenido %}
+<p><a href="/clientes">← Clientes</a></p>
+<h1>{{ c.nombre }} <span class="etq {{ c.estado|etq }}">{{ c.estado }}</span></h1>
+<p class="sub">{{ c.contacto or "" }} · {{ c.telefono or "" }} · {{ c.correo or "" }}</p>
+
+<div class="fila">
+<div class="col">
+<h2>Facturas</h2>
+<table><tr><th>e-NCF</th><th>Fecha</th><th>Vence</th><th class="derecha">Total</th><th class="derecha">Saldo</th><th>Estado</th></tr>
+{% for f in facturas %}<tr><td><a href="/facturas/{{ f.id }}">{{ f.encf }}</a></td><td>{{ f.fecha|fecha }}</td><td>{{ f.vence|fecha }}</td>
+<td class="derecha">{{ f.total|rd }}</td><td class="derecha">{{ saldo(f)|rd if f.tipo_ecf != 'E34' else '' }}</td><td><span class="etq {{ f.estado|etq }}">{{ f.estado }}</span></td></tr>
+{% else %}<tr><td colspan="6" class="vacio">Sin facturas.</td></tr>{% endfor %}</table>
+
+<h2>Pedidos recientes</h2>
+<table><tr><th>#</th><th>Fecha</th><th>Obra</th><th>Operación</th><th>Conduce</th><th>Estado</th></tr>
+{% for p in pedidos %}<tr><td>{{ p.id }}</td><td>{{ p.fecha_programada|fecha }}</td><td>{{ p.obra.nombre }}</td><td>{{ p.tipo }} · {{ p.tamano_yd3 }} yd³</td>
+<td>{{ p.conduce_num or "" }}</td><td><span class="etq {{ p.estado|etq }}">{{ p.estado }}</span></td></tr>
+{% else %}<tr><td colspan="6" class="vacio">Sin pedidos.</td></tr>{% endfor %}</table>
+
+<h2>Obras</h2>
+{% for o in c.obras %}
+<details class="tarjeta"><summary><strong>{{ o.nombre }}</strong> · {{ o.complejo or "" }} {% if not o.activa %}<span class="etq">inactiva</span>{% endif %}
+{% if o.lat is none %} <span class="etq naranja">sin coordenadas</span>{% endif %}</summary>
+<form method="post" action="/obras/{{ o.id }}" class="rejilla" style="margin-top:10px">
+  <div><label>Nombre</label><input name="nombre" value="{{ o.nombre }}"></div>
+  <div><label>Complejo</label><input name="complejo" value="{{ o.complejo or '' }}"></div>
+  <div class="ancho"><label>Dirección</label><input name="direccion" value="{{ o.direccion or '' }}"></div>
+  <div><label>Latitud</label><input name="lat" value="{{ o.lat or '' }}"></div>
+  <div><label>Longitud</label><input name="lng" value="{{ o.lng or '' }}"></div>
+  <div><label>Contacto en obra</label><input name="contacto_obra" value="{{ o.contacto_obra or '' }}"></div>
+  <div><label>Teléfono en obra</label><input name="telefono_obra" value="{{ o.telefono_obra or '' }}"></div>
+  <div class="ancho"><label>Dónde va la caja (aprobado)</label><input name="ubicacion_aprobada" value="{{ o.ubicacion_aprobada or '' }}"></div>
+  <div><label><input type="checkbox" name="activa" value="true" {{ 'checked' if o.activa }}> Activa</label></div>
+  <div class="ancho"><button>Guardar obra</button></div>
+</form></details>
+{% endfor %}
+<details class="tarjeta"><summary>Agregar obra</summary>
+<form method="post" action="/clientes/{{ c.id }}/obra" class="rejilla" style="margin-top:10px">
+  <div><label>Nombre</label><input name="nombre" required></div>
+  <div><label>Complejo</label><input name="complejo"></div>
+  <div class="ancho"><label>Dirección</label><input name="direccion"></div>
+  <div><label>Latitud</label><input name="lat"></div><div><label>Longitud</label><input name="lng"></div>
+  <div><label>Contacto en obra</label><input name="contacto_obra"></div><div><label>Teléfono en obra</label><input name="telefono_obra"></div>
+  <div class="ancho"><label>Dónde va la caja</label><input name="ubicacion_aprobada"></div>
+  <div class="ancho"><button>Agregar</button></div>
+</form></details>
+</div>
+
+<div class="col">
+<h2>Contratos</h2>
+{% for k in c.contratos %}
+<div class="tarjeta"><strong>{{ k.numero }}</strong> <span class="etq {{ k.estado|etq }}">{{ k.estado }}</span>
+  {% if k.fecha_firma %}· firmado {{ k.fecha_firma|fecha }}{% endif %}{% if k.precio_lanzamiento %} · precio de lanzamiento{% endif %}
+  {% if k.precios_especiales %}<div class="nota">Precios especiales: {% for t, p in k.precios_especiales.items() %}{{ t }} yd³ = {{ p|rd }} {% endfor %}</div>{% endif %}
+  {% if k.estado != 'vigente' %}
+  <form method="post" action="/contratos/{{ k.id }}/firmado" class="linea" style="margin-top:8px">
+    <div><label>Fecha de firma</label><input type="date" name="fecha" value="{{ hoy.isoformat() }}" required></div><button class="verde">Marcar firmado</button></form>
+  {% endif %}
+  <details style="margin-top:8px"><summary class="nota">Precios especiales (contrato de volumen; solo Mario)</summary>
+  <form method="post" action="/contratos/{{ k.id }}/precios" class="rejilla" style="margin-top:8px">
+    {% for t in TARIFARIO %}<div><label>{{ t }} yd³</label><input name="p{{ t }}" value="{{ k.precios_especiales.get(t|string, '') }}"></div>{% endfor %}
+    <div class="ancho"><button class="secundario">Guardar precios</button></div></form></details>
+</div>
+{% endfor %}
+
+<h2>Ficha y crédito</h2>
+<form method="post" action="/clientes/{{ c.id }}/editar" class="tarjeta rejilla">
+  <div class="ancho"><label>Nombre o razón social</label><input name="nombre" value="{{ c.nombre }}"></div>
+  <div><label>RNC o cédula</label><input name="rnc" value="{{ c.rnc or '' }}"></div>
+  <div><label>Tipo</label><select name="tipo">{% for t in ['empresa','persona','estado'] %}<option {{ 'selected' if c.tipo==t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label>Contacto</label><input name="contacto" value="{{ c.contacto or '' }}"></div>
+  <div><label>Teléfono (WhatsApp)</label><input name="telefono" value="{{ c.telefono or '' }}"></div>
+  <div><label>Correo</label><input name="correo" value="{{ c.correo or '' }}"></div>
+  <div><label>Correo de facturación</label><input name="correo_facturacion" value="{{ c.correo_facturacion or '' }}"></div>
+  <div><label>Límite de crédito</label><input name="limite_credito" value="{{ c.limite_credito|num }}"></div>
+  <div><label>Facturación</label><select name="facturacion">{% for t in ['por_levante','quincenal'] %}<option {{ 'selected' if c.facturacion==t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label>Estado</label><select name="estado">{% for t in ['activo','solo_contado','suspendido'] %}<option {{ 'selected' if c.estado==t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label>Idioma</label><select name="idioma"><option value="es" {{ 'selected' if c.idioma=='es' }}>Español</option><option value="en" {{ 'selected' if c.idioma=='en' }}>English</option></select></div>
+  <div><label><input type="checkbox" name="prepago_requerido" value="true" {{ 'checked' if c.prepago_requerido }}> Prepago del primer levante</label></div>
+  <div><label><input type="checkbox" name="whatsapp_optin" value="true" {{ 'checked' if c.whatsapp_optin }}> Acepta WhatsApp</label></div>
+  <div><label><input type="checkbox" name="parte_vinculada" value="true" {{ 'checked' if c.parte_vinculada }}> Parte vinculada</label></div>
+  <div class="ancho"><button>Guardar</button></div>
+</form>
+
+<h2>Reporte del mes pasado</h2>
+{% if reporte %}<pre class="texto">{{ reporte }}</pre><p class="nota">El bot lo envía solo el día 3.</p>{% else %}<p class="vacio">Sin levantes el mes pasado.</p>{% endif %}
+
+<h2>Actividad</h2>
+{% for a in actividades %}<div class="nota">{{ a.fecha|fechahora }} · {{ a.por }} · {{ a.resumen }}</div>{% else %}<p class="vacio">Sin actividad.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}

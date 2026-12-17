@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · ObraLimpia</title><link rel="icon" href="/static/img/obralimpia_icono.png">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/obralimpia.css"></head>
+<body><div class="barra"></div>
+<div class="entrar">
+  <img src="/static/img/obralimpia_logo.png" alt="ObraLimpia" style="width:240px">
+  {% if flash %}<div class="flash error">{{ flash }}</div>{% endif %}
+  <form method="post" action="/entrar">
+    <input type="hidden" name="siguiente" value="{{ siguiente }}">
+    <label>Correo</label><input name="correo" type="email" required autofocus>
+    <label>Clave</label><input name="clave" type="password" required>
+    <button style="width:100%;margin-top:14px">Entrar</button>
+  </form>
+  <p class="nota">Supervisor, socios y contador. El auxiliar usa el enlace de la ruta del día.</p>
+</div></body></html>

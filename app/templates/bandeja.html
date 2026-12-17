@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Bandeja del supervisor</h1>
+<p class="sub">Los bots piden permiso aquí para todo lo que mueve dinero, cambia precios, toca crédito o sale hacia una autoridad. Aprobar ejecuta la acción en el momento.</p>
+{% for a in pendientes %}
+<div class="tarjeta">
+  <div class="fila" style="justify-content:space-between">
+    <div><strong>#{{ a.id }} · {{ a.titulo }}</strong>
+      <span class="etq naranja">{{ a.area }}</span>
+      {% if a.monto %}<span class="etq">{{ a.monto|rd }}</span>{% endif %}
+      <div class="nota">Pedido por el bot de {{ a.solicitada_por }} · {{ a.creada|fechahora }} · lo aprueba: {{ AREAS.get(a.area, "Supervisor") }}
+      {% if a.auto_aprobar_en %} · <strong>sale sola a las {{ a.auto_aprobar_en.strftime("%H:%M") }}</strong> si nadie la cambia{% endif %}</div>
+    </div>
+  </div>
+  <pre style="margin:10px 0">{{ a.detalle }}</pre>
+  {% if puede(a) %}
+  <form method="post" action="/bandeja/{{ a.id }}" class="linea">
+    <div style="flex:1"><label>Comentario (opcional)</label><input name="comentario" style="width:100%"></div>
+    <button name="decision" value="aprobar" class="verde">Aprobar</button>
+    <button name="decision" value="rechazar" class="peligro">Rechazar</button>
+  </form>
+  {% else %}<p class="nota">Esta solicitud la aprueba {{ AREAS.get(a.area) }}.</p>{% endif %}
+</div>
+{% else %}<p class="vacio">No hay nada pendiente. Los bots están trabajando dentro de sus límites.</p>{% endfor %}
+
+<h2>Decididas recientemente</h2>
+<table><tr><th>#</th><th>Solicitud</th><th>Decisión</th><th>Por</th><th>Resultado</th></tr>
+{% for a in hechas %}
+<tr><td>{{ a.id }}</td><td>{{ a.titulo }}</td><td><span class="etq {{ a.estado|etq }}">{{ a.estado }}</span></td>
+<td>{{ a.decidida_por }}<div class="nota">{{ a.decidida_en|fechahora }}</div></td><td>{{ a.resultado or a.comentario or "" }}</td></tr>
+{% endfor %}
+</table>
+{% endblock %}

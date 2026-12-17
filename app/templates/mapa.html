@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block cabeza %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% endblock %}
+{% block contenido %}
+<h1>Mapa de flota</h1>
+<p class="sub">Cajas, camión del día y sitios de vertido. Se actualiza cada 30 segundos con el GPS de la app de ruta.</p>
+<div class="leyenda" style="margin-bottom:10px">
+  <span><i class="punto" style="background:#3E6A85"></i>Caja en obra</span>
+  <span><i class="punto" style="background:#FE7419"></i>Caja con 6+ días (días extra pronto)</span>
+  <span><i class="punto" style="background:#4B9536"></i>Caja en el hub</span>
+  <span><i class="punto" style="background:#31393C"></i>Hub / vertedero</span>
+  <span>🚚 Camión</span>
+</div>
+<div id="mapa"></div>
+<h2>Cajas</h2>
+<table id="tabla"><tr><th>Caja</th><th>Tamaño</th><th>Dónde</th><th>Cliente / obra</th><th class="num">Días en obra</th></tr></table>
+{% endblock %}
+{% block pie %}
+<script>
+const mapa = L.map('mapa').setView([18.6, -68.6], 9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(mapa);
+const capa = L.layerGroup().addTo(mapa);
+let primera = true;
+function punto(lat, lng, color, texto, r=8) {
+  return L.circleMarker([lat, lng], {radius: r, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1}).bindPopup(texto);
+}
+async function cargar() {
+  const d = await (await fetch('/api/mapa')).json();
+  capa.clearLayers();
+  const lim = [];
+  if (d.hub && d.hub.lat) { punto(d.hub.lat, d.hub.lng, '#31393C', '<b>Hub</b>' + (d.hub.es_ejemplo ? '<br>(ubicación de ejemplo)' : ''), 10).addTo(capa); lim.push([d.hub.lat, d.hub.lng]); }
+  d.sitios.forEach(s => { if (s.lat) { punto(s.lat, s.lng, '#31393C', '<b>' + s.nombre + '</b>' + (s.alterno ? ' (alterno)' : ''), 7).addTo(capa); lim.push([s.lat, s.lng]); }});
+  const t = document.getElementById('tabla'); t.querySelectorAll('tr.f').forEach(e => e.remove());
+  const porSitio = {};
+  d.cajas.forEach(c => {
+    const tr = document.createElement('tr'); tr.className = 'f';
+    tr.innerHTML = `<td>${c.numero}</td><td>${c.tamano} yd³</td><td>${c.ubicacion}${c.estado !== 'apta' ? ' · ' + c.estado : ''}</td><td>${c.cliente ? c.cliente + '<div class=nota>' + c.obra + '</div>' : ''}</td><td class=num>${c.dias ?? ''}</td>`;
+    t.appendChild(tr);
+    if (!c.lat) return;
+    const k = c.lat.toFixed(4) + ',' + c.lng.toFixed(4); porSitio[k] = (porSitio[k] || 0) + 1;
+    const off = (porSitio[k] - 1) * 0.0006;
+    const color = c.ubicacion === 'hub' ? '#4B9536' : (c.dias >= 6 ? '#FE7419' : '#3E6A85');
+    punto(c.lat + off, c.lng + off, color, `<b>${c.numero}</b> · ${c.tamano} yd³<br>${c.cliente ? c.cliente + '<br>' + c.obra + '<br>' + c.dias + ' días en obra' : c.ubicacion}`).addTo(capa);
+    lim.push([c.lat, c.lng]);
+  });
+  d.paradas.forEach(p => { if (p.lat) L.marker([p.lat, p.lng], {icon: L.divIcon({html: `<div style="background:#FE7419;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-weight:700">${p.orden}</div>`, className: ''})}).bindPopup(`Parada ${p.orden}: ${p.tipo}<br>${p.obra}<br>${p.estado}`).addTo(capa); });
+  if (d.camion) { L.marker([d.camion.lat, d.camion.lng], {icon: L.divIcon({html: '<div style="font-size:26px">🚚</div>', className: ''})}).bindPopup(`Camión ${d.camion.ruta}<br>Última posición ${d.camion.hora}`).addTo(capa); lim.push([d.camion.lat, d.camion.lng]); }
+  if (primera && lim.length) { mapa.fitBounds(lim, {padding: [40, 40]}); primera = false; }
+}
+cargar(); setInterval(cargar, 30000);
+</script>
+{% endblock %}

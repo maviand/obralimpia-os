@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Mensajes</h1>
+<p class="sub">Todo lo que entra y sale por WhatsApp, SMS y correo. En modo de prueba, lo saliente queda aquí sin enviarse.</p>
+<div class="tarjeta">
+<h3 style="margin-top:0">Simular un WhatsApp entrante</h3>
+<p class="nota">Para probar el bot antes de conectar WhatsApp. Use el teléfono de una obra para hablar como cliente, o un número nuevo para hablar como prospecto.</p>
+<form method="post" action="/mensajes/simular" class="linea">
+  <div><label>Teléfono</label><input name="telefono" required placeholder="8095550301"></div>
+  <div style="flex:1"><label>Mensaje</label><input name="texto" required style="width:100%" placeholder="Buenas, necesito cambio de la caja"></div>
+  <button>Enviar al bot</button>
+</form>
+</div>
+<table><tr><th>Cuándo</th><th></th><th>Canal</th><th>Con</th><th>Mensaje</th><th>Estado</th><th>Bot</th></tr>
+{% for m in mensajes %}
+<tr><td class="nota">{{ m.creado|fechahora }}</td><td>{{ "→" if m.direccion=="saliente" else "←" }}</td><td>{{ m.canal }}</td>
+<td>{{ m.contraparte }}</td><td>{% if m.asunto %}<strong>{{ m.asunto }}</strong><br>{% endif %}<pre>{{ m.cuerpo[:400] }}</pre>{% if m.error %}<div class="mal nota">{{ m.error }}</div>{% endif %}</td>
+<td><span class="etq {{ m.estado|etq }}">{{ m.estado }}</span></td><td class="nota">{{ m.bot or "" }}</td></tr>
+{% endfor %}
+</table>
+{% endblock %}

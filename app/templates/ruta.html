@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruta {{ ruta.fecha.strftime("%d/%m") }} · ObraLimpia</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/obralimpia.css">
+<style>
+ body{max-width:560px;margin:0 auto} main{padding:14px} .parada{border:1px solid var(--linea);border-radius:12px;padding:14px;margin-bottom:14px}
+ .parada.hecha{opacity:.6} button{width:100%;padding:12px;font-size:16px;margin-top:8px} input,select{width:100%;font-size:16px;padding:10px}
+ canvas{border:1px dashed #9AA6AD;border-radius:8px;width:100%;height:150px;touch-action:none;background:#fff}
+ details summary{cursor:pointer;color:var(--azul);font-weight:600;margin-top:8px} .gps{font-size:12px;color:var(--gris)}
+</style></head>
+<body><div class="barra"></div><main>
+<img src="/static/img/obralimpia_logo.png" alt="ObraLimpia" style="width:200px">
+<h1>Ruta {{ ruta.fecha.strftime("%d/%m") }} · {{ ruta.codigo_dia_camion }}</h1>
+<p class="gps" id="gps">GPS: esperando permiso…</p>
+{% if flash %}<div class="flash {{ 'error' if flash_error }}">{{ flash }}</div>{% endif %}
+<div class="tarjeta nota"><strong>Antes de enganchar:</strong> sin {{ prohibidos[:6]|join(", ") }}… Nadie detrás del camión. 3 m de distancia en gancho y descarga. Si hay material prohibido: foto y "No se pudo".</div>
+{% for p in ruta.pedidos %}
+<div class="parada {{ 'hecha' if p.estado in ['completado','fallido'] }}">
+  <div><strong>{{ p.orden }}. {{ p.tipo|upper }} · caja {{ p.tamano_yd3 }} yd³</strong> <span class="etq {{ p.estado|etq }}">{{ p.estado }}</span></div>
+  <div>{{ p.obra.nombre }}{% if p.obra.complejo %} · {{ p.obra.complejo }}{% endif %}</div>
+  <div class="nota">{{ p.obra.contacto_obra or "" }} {% if p.obra.telefono_obra %}· <a href="tel:{{ p.obra.telefono_obra }}">{{ p.obra.telefono_obra }}</a>{% endif %}
+   {% if p.obra.lat %}· <a href="https://www.google.com/maps/dir/?api=1&destination={{ p.obra.lat }},{{ p.obra.lng }}" target="_blank">Cómo llegar</a>{% endif %}</div>
+  {% if p.obra.ubicacion_aprobada %}<div class="nota">Ubicación aprobada: {{ p.obra.ubicacion_aprobada }}</div>{% endif %}
+  {% if p.nota %}<div class="nota">Nota: {{ p.nota }}</div>{% endif %}
+  {% if p.estado == 'completado' %}<div class="ok">Conduce {{ p.conduce_num }} · firmó {{ p.firma_nombre }}</div>
+  {% elif p.estado == 'fallido' %}<div class="mal">No se pudo: {{ p.motivo_fallo }}</div>
+  {% else %}
+    {% if p.estado == 'programado' %}<form method="post" action="/ruta/{{ ruta.token_app }}/parada/{{ p.id }}/en-camino"><button class="secundario">Vamos en camino (avisa al cliente)</button></form>{% endif %}
+    <details><summary>Completar parada</summary>
+    <form method="post" action="/ruta/{{ ruta.token_app }}/parada/{{ p.id }}/completar" enctype="multipart/form-data" onsubmit="return firmar(this, {{ p.id }})">
+      <label>Nombre de quien firma</label><input name="firma_nombre" required>
+      <label>Firma</label><canvas id="c{{ p.id }}"></canvas>
+      <input type="hidden" name="firma_png"><input type="hidden" name="lat"><input type="hidden" name="lng">
+      {% if p.tipo != 'entrega' %}
+      <label>Ticket de vertido (número)</label><input name="ticket" required>
+      <label>Peso en toneladas (si el sitio pesa)</label><input name="peso_t" inputmode="decimal">
+      {% endif %}
+      <label>Fotos (caja colocada / carga / ticket)</label><input type="file" name="fotos" accept="image/*" capture="environment" multiple>
+      <button class="verde">Guardar y enviar conduce</button>
+    </form></details>
+    <details><summary>No se pudo hacer</summary>
+    <form method="post" action="/ruta/{{ ruta.token_app }}/parada/{{ p.id }}/fallo" enctype="multipart/form-data">
+      <label>Motivo</label><select name="motivo"><option>Acceso bloqueado</option><option>Material prohibido en la caja</option><option>Sobrecarga evidente</option><option>Cliente no estaba / sin permiso del complejo</option><option>Otro</option></select>
+      <label>Fotos</label><input type="file" name="fotos" accept="image/*" capture="environment" multiple>
+      <button class="peligro">Registrar</button>
+    </form></details>
+  {% endif %}
+</div>
+{% endfor %}
+</main>
+<script>
+let ultima = null;
+function enviarGPS(pos) {
+  ultima = pos.coords;
+  document.getElementById('gps').textContent = 'GPS activo · ' + new Date().toLocaleTimeString('es-DO', {hour:'2-digit', minute:'2-digit'});
+  fetch('/ruta/{{ ruta.token_app }}/gps', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({lat: pos.coords.latitude, lng: pos.coords.longitude, precision: pos.coords.accuracy})});
+}
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(enviarGPS, () => document.getElementById('gps').textContent = 'GPS sin permiso: active la ubicación.', {enableHighAccuracy:true});
+  setInterval(() => navigator.geolocation.getCurrentPosition(enviarGPS, () => {}, {enableHighAccuracy:true}), 60000);
+}
+document.querySelectorAll('canvas').forEach(cv => {
+  const ctx = cv.getContext('2d'); let pinta = false; cv.dataset.firmado = '';
+  const ajustar = () => { cv.width = cv.clientWidth; cv.height = cv.clientHeight; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#31393C'; };
+  new ResizeObserver(ajustar).observe(cv);
+  const xy = e => { const r = cv.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return [t.clientX - r.left, t.clientY - r.top]; };
+  const ini = e => { pinta = true; ctx.beginPath(); ctx.moveTo(...xy(e)); e.preventDefault(); };
+  const mov = e => { if (!pinta) return; ctx.lineTo(...xy(e)); ctx.stroke(); cv.dataset.firmado = '1'; e.preventDefault(); };
+  const fin = () => pinta = false;
+  ['mousedown','touchstart'].forEach(ev => cv.addEventListener(ev, ini)); ['mousemove','touchmove'].forEach(ev => cv.addEventListener(ev, mov));
+  ['mouseup','mouseleave','touchend'].forEach(ev => cv.addEventListener(ev, fin));
+});
+function firmar(f, id) {
+  const cv = document.getElementById('c' + id);
+  if (!cv.dataset.firmado) { alert('Falta la firma del contacto.'); return false; }
+  f.firma_png.value = cv.toDataURL('image/png');
+  if (ultima) { f.lat.value = ultima.latitude; f.lng.value = ultima.longitude; }
+  return true;
+}
+</script>
+</body></html>

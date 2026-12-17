@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ titulo }} · ObraLimpia</title><link rel="icon" href="/static/img/obralimpia_icono.png">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/obralimpia.css"></head>
+<body style="background:var(--fondo-suave)"><div class="barra"></div>
+<div style="padding:24px"><div class="documento" style="margin:0 auto">
+{% block doc %}{% endblock %}
+<p class="nota" style="margin-top:28px;border-top:1px solid var(--linea);padding-top:10px">ObraLimpia, SRL · RNC {{ rnc_empresa or "en trámite" }} · Cajas para escombros en Casa de Campo, Cap Cana, Punta Cana y Miches</p>
+<p class="no-imprimir"><button onclick="window.print()">Imprimir o guardar PDF</button></p>
+</div></div></body></html>

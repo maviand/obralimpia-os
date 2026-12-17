@@ -1,0 +1,16 @@
+{% extends "documento.html" %}
+{% block doc %}
+<div class="encabezado"><img src="/static/img/obralimpia_logo.png" alt="ObraLimpia">
+  <div class="derecha"><h2 style="margin:0">{{ TIPOS.get(f.tipo_ecf, f.tipo_ecf) }}</h2>
+  <div><strong>e-NCF {{ f.encf }}</strong></div><div>Fecha: {{ f.fecha|fecha }}</div>{% if f.vence %}<div>Vence: {{ f.vence|fecha }}</div>{% endif %}</div></div>
+{% if f.ecf_estado == 'sandbox' %}<div class="flash error">Documento de prueba: no fue enviado a la DGII.</div>{% endif %}
+<p><strong>Cliente:</strong> {{ f.cliente.nombre }}{% if f.cliente.rnc %} · RNC/Cédula {{ f.cliente.rnc }}{% endif %}</p>
+<table><tr><th>Concepto</th><th class="derecha">Cantidad</th><th class="derecha">Precio</th><th class="derecha">Importe</th></tr>
+{% for l in f.lineas %}<tr><td>{{ l.concepto }}</td><td class="derecha">{{ l.cantidad|num(2) }}</td><td class="derecha">{{ l.precio|rd }}</td><td class="derecha">{{ l.monto|rd }}</td></tr>{% endfor %}
+</table>
+<table class="totales"><tr><td>Subtotal</td><td class="derecha">{{ f.subtotal|rd }}</td></tr><tr><td>ITBIS 18%</td><td class="derecha">{{ f.itbis|rd }}</td></tr>
+<tr class="total"><td>Total</td><td class="derecha">{{ f.total|rd }}</td></tr>
+{% if f.tipo_ecf != 'E34' %}<tr><td>Saldo pendiente</td><td class="derecha">{{ saldo|rd }}</td></tr>{% endif %}</table>
+{% if f.ecf_codigo_seguridad %}<p class="nota">Código de seguridad: {{ f.ecf_codigo_seguridad }}</p>{% endif %}
+<p>Pago por transferencia a la cuenta de ObraLimpia, SRL. El personal de ruta no recibe efectivo.</p>
+{% endblock %}

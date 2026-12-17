@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Ajustes</h1>
+<div class="fila">
+<div class="col">
+<h2>Generales</h2>
+{% if hub.es_ejemplo %}<div class="flash error">El hub tiene coordenadas de ejemplo (pregunta B5). Ponga las reales para que las rutas salgan bien.</div>{% endif %}
+<form method="post" action="/ajustes/generales" class="tarjeta rejilla">
+  <div class="ancho"><label>Nombre del hub</label><input name="hub_nombre" value="{{ hub.nombre or 'Hub' }}"></div>
+  <div><label>Latitud del hub</label><input name="hub_lat" value="{{ hub.lat or '' }}" required></div>
+  <div><label>Longitud del hub</label><input name="hub_lng" value="{{ hub.lng or '' }}" required></div>
+  <div><label>Supervisor</label><input name="sup_nombre" value="{{ sup.nombre or '' }}"></div>
+  <div><label>WhatsApp del supervisor (alertas)</label><input name="sup_telefono" value="{{ sup.telefono or '' }}"></div>
+  <div><label>Costo promedio por caja (depreciación)</label><input name="costo_caja" value="{{ costo_caja or '' }}"></div>
+  <div><label>Vida útil de las cajas (meses)</label><input name="vida" value="{{ vida }}"></div>
+  <div class="ancho"><label>Dirección del padrón de RNC de la DGII</label><input name="padron" value="{{ padron }}"></div>
+  <div class="ancho"><button>Guardar</button></div>
+</form>
+
+<h2>Sitios de vertido</h2>
+{% for s in sitios %}
+<form method="post" action="/ajustes/sitio/{{ s.id }}" class="tarjeta rejilla">
+  <div class="ancho"><label>Nombre</label><input name="nombre" value="{{ s.nombre }}"></div>
+  <div><label>Latitud</label><input name="lat" value="{{ s.lat or '' }}"></div><div><label>Longitud</label><input name="lng" value="{{ s.lng or '' }}"></div>
+  <div><label>Tarifa por carga</label><input name="tarifa" value="{{ s.tarifa_carga or '' }}"></div><div><label>Horario</label><input name="horario" value="{{ s.horario or '' }}"></div>
+  <div><label><input type="checkbox" name="alterno" value="true" {{ 'checked' if s.alterno }}> Alterno</label></div>
+  <div class="ancho"><button class="secundario">Guardar sitio</button></div>
+</form>
+{% endfor %}
+</div>
+<div class="col">
+<h2>Personal de ruta</h2>
+<table><tr><th>Nombre</th><th>Rol</th><th>Teléfono</th><th>Empresa</th><th></th></tr>
+{% for p in personal %}<tr><td>{{ p.nombre }}{% if p.es_prueba %} <span class="etq naranja">prueba</span>{% endif %}</td><td>{{ p.rol }}</td><td>{{ p.telefono or "" }}</td><td>{{ p.empresa }}</td>
+<td><form method="post" action="/ajustes/personal/{{ p.id }}/activo"><button class="secundario">{{ 'Desactivar' if p.activo else 'Activar' }}</button></form></td></tr>{% endfor %}
+</table>
+<form method="post" action="/ajustes/personal" class="tarjeta rejilla" style="margin-top:10px">
+  <div><label>Nombre</label><input name="nombre" required></div>
+  <div><label>Rol</label><select name="rol"><option>auxiliar</option><option>chofer</option></select></div>
+  <div><label>Teléfono</label><input name="telefono" required></div>
+  <div><label>Empresa</label><input name="empresa" value="ObraLimpia"></div>
+  <div><label>Canal</label><select name="canal"><option>whatsapp</option><option>sms</option></select></div>
+  <div class="ancho"><button class="secundario">Agregar</button></div>
+</form>
+
+<h2>Usuarios</h2>
+<table><tr><th>Nombre</th><th>Rol</th><th>Aprueba</th></tr>
+{% for x in usuarios %}<tr><td>{{ x.nombre }}<div class="nota">{{ x.correo }}</div></td><td>{{ x.rol }}</td><td>{{ (x.areas or [])|join(", ") if x.rol != 'supervisor' else 'todo (por delegación)' }}</td></tr>{% endfor %}
+</table>
+<h2>Cambiar mi clave</h2>
+<form method="post" action="/ajustes/clave" class="tarjeta rejilla">
+  <div><label>Clave actual</label><input type="password" name="actual" required></div>
+  <div><label>Clave nueva (10+ caracteres)</label><input type="password" name="nueva" required minlength="10"></div>
+  <div class="ancho"><button class="secundario">Cambiar</button></div>
+</form>
+</div>
+</div>
+{% endblock %}
