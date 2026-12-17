@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Contabilidad</h1>
+<p class="sub">Los bots registran cada factura, pago, compra y nómina en el catálogo de 75 cuentas. El contador revisa y cierra el día 5.</p>
+<form method="get" class="linea"><input type="hidden" name="vista" value="{{ vista }}"><div><label>Mes</label><input type="month" name="mes" value="{{ mes }}"></div><button class="secundario">Ver</button></form>
+<div class="pestanas">
+{% for v, n in [('resultados','Estado de resultados'),('balance','Balance general'),('balanza','Balanza'),('diario','Libro diario'),('compras','Compras y proveedores'),('nomina','Nómina')] %}
+<a href="/contabilidad?vista={{ v }}&mes={{ mes }}" class="{{ 'activo' if vista==v }}">{{ n }}</a>{% endfor %}
+</div>
+
+{% if vista == 'resultados' %}
+<table><tr><th></th><th class="derecha">Mes</th><th class="derecha">Año a la fecha</th></tr>
+{% for k, n in [('ingresos','Ingresos'),('costos','Costo de operación'),('margen_bruto','Margen bruto'),('gastos','Gastos de administración'),('otros','Otros ingresos (gastos)'),('antes_isr','Resultado antes de ISR'),('isr','ISR'),('neto','Resultado neto'),('ebitda','EBITDA')] %}
+<tr {% if k in ['margen_bruto','antes_isr','neto'] %}style="font-weight:700"{% endif %}><td>{{ n }}</td><td class="derecha">{{ er[k]|rd }}</td><td class="derecha">{{ acum[k]|rd }}</td></tr>{% endfor %}
+</table>
+<h2>Detalle del mes</h2>
+<table><tr><th>Cuenta</th><th class="derecha">Saldo</th></tr>
+{% for c, v in er.detalle|dictsort %}<tr><td>{{ c }} {{ nombres.get(c, '') }}</td><td class="derecha">{{ (-v if c[0] in '47' else v)|rd }}</td></tr>{% endfor %}</table>
+
+{% elif vista == 'balance' %}
+<p>{% if bg.cuadra %}<span class="etq verde">Cuadra</span>{% else %}<span class="etq rojo">No cuadra: avisar al contador</span>{% endif %} al {{ hasta|fecha }}</p>
+<table><tr><th></th><th class="derecha">Monto</th></tr>
+<tr><td><strong>Activos</strong></td><td class="derecha"><strong>{{ bg.activos|rd }}</strong></td></tr>
+{% for c, v in bg.detalle|dictsort if c[0]=='1' %}<tr><td>&nbsp;&nbsp;{{ c }} {{ nombres.get(c,'') }}</td><td class="derecha">{{ v|rd }}</td></tr>{% endfor %}
+<tr><td><strong>Pasivos</strong></td><td class="derecha"><strong>{{ bg.pasivos|rd }}</strong></td></tr>
+{% for c, v in bg.detalle|dictsort if c[0]=='2' %}<tr><td>&nbsp;&nbsp;{{ c }} {{ nombres.get(c,'') }}</td><td class="derecha">{{ (-v)|rd }}</td></tr>{% endfor %}
+<tr><td><strong>Patrimonio</strong></td><td class="derecha"><strong>{{ bg.patrimonio|rd }}</strong></td></tr>
+{% for c, v in bg.detalle|dictsort if c[0]=='3' %}<tr><td>&nbsp;&nbsp;{{ c }} {{ nombres.get(c,'') }}</td><td class="derecha">{{ (-v)|rd }}</td></tr>{% endfor %}
+<tr><td>Resultado del período</td><td class="derecha">{{ bg.resultado_periodo|rd }}</td></tr>
+</table>
+
+{% elif vista == 'balanza' %}
+<h2>Movimiento del mes</h2>
+<table><tr><th>Cuenta</th><th class="derecha">Deudor</th><th class="derecha">Acreedor</th></tr>
+{% for f in filas %}<tr><td>{{ f.codigo }} {{ f.nombre }}</td><td class="derecha">{{ f.deudor|rd if f.deudor }}</td><td class="derecha">{{ f.acreedor|rd if f.acreedor }}</td></tr>{% endfor %}
+<tr style="font-weight:700"><td>Totales</td><td class="derecha">{{ filas|sum(attribute='deudor')|rd }}</td><td class="derecha">{{ filas|sum(attribute='acreedor')|rd }}</td></tr></table>
+<h2>Saldos acumulados al {{ hasta|fecha }}</h2>
+<table><tr><th>Cuenta</th><th class="derecha">Deudor</th><th class="derecha">Acreedor</th></tr>
+{% for f in acumulada %}<tr><td>{{ f.codigo }} {{ f.nombre }}</td><td class="derecha">{{ f.deudor|rd if f.deudor }}</td><td class="derecha">{{ f.acreedor|rd if f.acreedor }}</td></tr>{% endfor %}</table>
+
+{% elif vista == 'diario' %}
+{% for a in asientos %}
+<div class="tarjeta"><strong>#{{ a.id }} · {{ a.fecha|fecha }}</strong> · {{ a.descripcion }} <span class="nota">{{ a.origen }} · {{ a.creado_por }}{% if a.es_prueba %} · prueba{% endif %}</span>
+<table>{% for l in a.lineas %}<tr><td>{{ l.cuenta_codigo }} {{ nombres.get(l.cuenta_codigo,'') }}</td><td>{{ l.tercero or '' }}</td><td class="derecha">{{ l.debe|rd if l.debe }}</td><td class="derecha">{{ l.haber|rd if l.haber }}</td></tr>{% endfor %}</table></div>
+{% else %}<p class="vacio">Sin asientos en el mes.</p>{% endfor %}
+
+{% elif vista == 'compras' %}
+<div class="fila"><div class="col">
+<h2>Registrar compra o gasto</h2>
+<form method="post" action="/compras" class="tarjeta rejilla">
+  <div class="ancho"><label>Proveedor</label><select name="proveedor_id" required>{% for p in proveedores %}<option value="{{ p.id }}">{{ p.nombre }} ({{ p.categoria }}, {{ p.tipo }})</option>{% endfor %}</select></div>
+  <div><label>Fecha</label><input type="date" name="fecha" value="{{ hasta.isoformat() if hasta < hoy_ else hoy_.isoformat() }}" required></div>
+  <div><label>NCF</label><input name="ncf" placeholder="B01… o E31…"></div>
+  <div class="ancho"><label>Concepto</label><input name="concepto" required></div>
+  <div><label>Monto sin ITBIS</label><input name="monto" required></div>
+  <div><label>ITBIS</label><input name="itbis" value="0"></div>
+  <div class="ancho"><label>Cuenta (vacío = según categoría del proveedor)</label><select name="cuenta"><option value=""></option>{% for c in cuentas %}<option value="{{ c.codigo }}">{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</select></div>
+  <div><label><input type="checkbox" name="bienes" value="true"> Son bienes</label></div>
+  <div class="ancho nota">El bot calcula retenciones (ISR 10% a personas físicas por alquiler u honorarios; 100% del ITBIS de servicios de personas físicas) y deja el pago en la bandeja de Manuel.</div>
+  <div class="ancho"><button>Registrar</button></div>
+</form>
+<h2>Nuevo proveedor</h2>
+<form method="post" action="/proveedores" class="tarjeta rejilla">
+  <div class="ancho"><label>Nombre</label><input name="nombre" required></div>
+  <div><label>RNC o cédula</label><input name="rnc"></div>
+  <div><label>Tipo</label><select name="tipo"><option>juridica</option><option>fisica</option></select></div>
+  <div><label>Categoría</label><select name="categoria">{% for c in ['camion','vertido','hub','profesional','taller','otro'] %}<option>{{ c }}</option>{% endfor %}</select></div>
+  <div><label>Teléfono</label><input name="telefono"></div><div><label>Correo</label><input name="correo"></div>
+  <div><label>Tarifa por día (camión)</label><input name="tarifa_dia"></div>
+  <div class="ancho"><button class="secundario">Agregar</button></div>
+</form>
+</div><div class="col">
+<h2>Por pagar</h2>
+<table><tr><th>Fecha</th><th>Proveedor</th><th>Concepto</th><th class="derecha">Neto a pagar</th><th>Estado</th></tr>
+{% for c in por_pagar %}<tr><td>{{ c.fecha|fecha }}</td><td>{{ c.proveedor.nombre }}</td><td>{{ c.concepto }}
+{% if c.ncf_pendiente %}<form method="post" action="/compras/{{ c.id }}/ncf" class="linea" style="margin-top:4px"><input name="ncf" placeholder="NCF recibido" required style="width:130px"><input name="itbis" placeholder="ITBIS" style="width:80px"><button class="secundario">Anotar</button></form>{% endif %}</td>
+<td class="derecha">{{ c.neto_a_pagar|rd }}</td><td><span class="etq {{ c.estado|etq }}">{{ c.estado }}</span>{% if c.ncf_pendiente %}<div class="nota">falta NCF</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="vacio">Nada por pagar.</td></tr>{% endfor %}</table>
+<h2>Compras del mes</h2>
+<table><tr><th>Fecha</th><th>Proveedor</th><th>NCF</th><th class="derecha">Total</th><th>Retenciones</th></tr>
+{% for c in compras %}<tr><td>{{ c.fecha|fecha }}</td><td>{{ c.proveedor.nombre }}<div class="nota">{{ c.concepto }}</div></td><td>{{ c.ncf or "sin NCF" }}</td><td class="derecha">{{ c.total|rd }}</td><td>{{ (c.itbis_retenido + c.isr_retenido)|rd if (c.itbis_retenido + c.isr_retenido) }}</td></tr>
+{% else %}<tr><td colspan="5" class="vacio">Sin compras.</td></tr>{% endfor %}</table>
+<h2>Proveedores</h2>
+{% for p in proveedores %}<div class="nota">{{ p.nombre }} · {{ p.categoria }} · {{ p.tipo }} · {{ p.rnc or "sin RNC" }}{% if p.tarifa_dia %} · {{ p.tarifa_dia|rd }}/día{% endif %}</div>{% endfor %}
+</div></div>
+
+{% elif vista == 'nomina' %}
+<p class="nota">El bot prepara la nómina el día 25 y la deja en la bandeja. Las tasas de TSS e ISR se confirman con el contador antes del primer pago.</p>
+<table><tr><th>Empleado</th><th class="derecha">Salario</th><th class="derecha">TSS empleado</th><th class="derecha">ISR</th><th class="derecha">Neto</th><th class="derecha">TSS empleador</th><th class="derecha">Regalía (provisión)</th></tr>
+{% for l in lineas %}<tr><td>{{ l.empleado.nombre }}<div class="nota">{{ l.empleado.puesto }}</div></td><td class="derecha">{{ l.salario|rd }}</td><td class="derecha">{{ l.tss_empleado|rd }}</td><td class="derecha">{{ l.isr|rd }}</td><td class="derecha">{{ l.neto|rd }}</td><td class="derecha">{{ l.tss_empleador|rd }}</td><td class="derecha">{{ l.navidad|rd }}</td></tr>
+{% else %}<tr><td colspan="7" class="vacio">Sin empleados activos.</td></tr>{% endfor %}</table>
+<form method="post" action="/nomina/preparar" style="margin-top:10px"><button>Preparar la nómina de este mes ahora</button></form>
+<h2>Agregar empleado</h2>
+<form method="post" action="/empleados" class="tarjeta rejilla">
+  <div><label>Nombre</label><input name="nombre" required></div><div><label>Cédula</label><input name="cedula"></div>
+  <div><label>Puesto</label><input name="puesto" required></div><div><label>Salario mensual</label><input name="salario" required></div>
+  <div><label>Ingreso</label><input type="date" name="ingreso" required></div>
+  <div class="ancho"><button class="secundario">Agregar</button></div>
+</form>
+{% endif %}
+{% endblock %}

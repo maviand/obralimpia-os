@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Facturas y cobros</h1>
+<p class="sub">Cada levante completado se factura solo (e-CF). El bot cobra los días 0, 10 y 15; desde el día 30 pide aprobación a Mari Gabi.</p>
+<div class="kpis">
+  <div class="kpi"><div class="etiqueta">Por cobrar</div><div class="valor">{{ ind.cartera|rd }}</div><div class="meta">{{ ind.facturas_abiertas }} facturas abiertas</div></div>
+  <div class="kpi"><div class="etiqueta">Más de 45 días</div><div class="valor {{ 'mal' if ind.pct_mas_45 >= 10 else 'ok' }}">{{ ind.pct_mas_45 }}%</div><div class="meta">Meta &lt; 10%</div></div>
+  <div class="kpi"><div class="etiqueta">Días promedio de cobro</div><div class="valor">{{ ind.dias_promedio_cobro if ind.dias_promedio_cobro is not none else "–" }}</div><div class="meta">Meta ≤ 30</div></div>
+  <div class="kpi"><div class="etiqueta">Movimientos sin conciliar</div><div class="valor {{ 'alerta' if movs }}">{{ movs|length }}</div></div>
+</div>
+
+<div class="pestanas"><a href="/facturas?estado=abiertas" class="{{ 'activo' if estado=='abiertas' }}">Abiertas</a><a href="/facturas?estado=todas" class="{{ 'activo' if estado!='abiertas' }}">Todas</a></div>
+<table><tr><th>e-NCF</th><th>Cliente</th><th>Fecha</th><th>Vence</th><th class="derecha">Total</th><th class="derecha">Saldo</th><th>Días vencida</th><th>Último paso de cobro</th><th>Estado</th></tr>
+{% for f in facturas %}
+<tr><td><a href="/facturas/{{ f.id }}">{{ f.encf }}</a><div class="nota">{{ f.tipo_ecf }} · DGII: {{ f.ecf_estado or "—" }}</div></td><td>{{ f.cliente.nombre }}</td>
+<td>{{ f.fecha|fecha }}</td><td>{{ f.vence|fecha }}</td><td class="derecha">{{ f.total|rd }}</td>
+<td class="derecha">{{ saldo(f)|rd if f.tipo_ecf != 'E34' else '' }}</td>
+{% set dv = dias(f) if f.tipo_ecf != 'E34' and f.estado != 'pagada' else 0 %}
+<td class="{{ 'mal' if dv > 30 else ('alerta' if dv > 0) }}">{{ dv if dv > 0 else "" }}</td>
+<td>{{ f.ultima_accion_cobro or "" }}</td><td><span class="etq {{ f.estado|etq }}">{{ f.estado }}</span></td></tr>
+{% else %}<tr><td colspan="9" class="vacio">Sin facturas.</td></tr>{% endfor %}
+</table>
+
+<div class="fila">
+<div class="col">
+<h2>Registrar pago recibido</h2>
+<form method="post" action="/pagos" class="tarjeta rejilla">
+  <div class="ancho"><label>Cliente</label><select name="cliente_id" required>{% for c in clientes %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}</select></div>
+  <div><label>Fecha</label><input type="date" name="fecha" value="{{ hoy.isoformat() }}" required></div>
+  <div><label>Monto recibido en banco</label><input name="monto" inputmode="decimal" required></div>
+  <div><label>ITBIS retenido</label><input name="itbis_retenido" value="0"></div>
+  <div><label>ISR retenido</label><input name="isr_retenido" value="0"></div>
+  <div><label>Medio</label><select name="medio"><option>transferencia</option><option>cheque</option></select></div>
+  <div><label>Referencia</label><input name="referencia"></div>
+  <div class="ancho"><label><input type="checkbox" name="comprobante" value="true"> Tengo el comprobante de retención (sin él, la retención no salda la factura)</label></div>
+  <div class="ancho"><button>Aplicar pago</button></div>
+</form>
+
+<h2>Banco</h2>
+<form method="post" action="/banco/importar" enctype="multipart/form-data" class="tarjeta linea">
+  <div><label>Estado de cuenta (CSV: fecha, descripcion, monto, referencia)</label><input type="file" name="archivo" accept=".csv" required></div>
+  <button>Subir y conciliar</button>
+</form>
+<form method="post" action="/banco/conciliar"><button class="secundario">Conciliar de nuevo</button></form>
+{% if movs %}<table style="margin-top:10px"><tr><th>Fecha</th><th>Descripción</th><th class="derecha">Monto</th></tr>
+{% for m in movs %}<tr><td>{{ m.fecha|fecha }}</td><td>{{ m.descripcion }}</td><td class="derecha">{{ m.monto|rd }}</td></tr>{% endfor %}</table>{% endif %}
+</div>
+
+<div class="col">
+<h2>Cargo manual</h2>
+<p class="nota">Para un cargo que no salió de un levante (limpieza, reubicación). Lo autoriza Mario.</p>
+<form method="post" action="/facturas/cargo" class="tarjeta rejilla">
+  <div class="ancho"><label>Cliente</label><select name="cliente_id">{% for c in clientes %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}</select></div>
+  <div class="ancho"><label>Concepto</label><input name="concepto" required></div>
+  <div><label>Cuenta</label><select name="cuenta"><option value="4.04">4.04 Cargos adicionales</option><option value="4.01">4.01 Levantes</option></select></div>
+  <div><label>Cantidad</label><input name="cantidad" value="1"></div>
+  <div><label>Precio (sin ITBIS)</label><input name="precio" required></div>
+  <div class="ancho"><button>Emitir factura</button></div>
+</form>
+
+<h2>Últimos pagos</h2>
+<table><tr><th>Fecha</th><th>Cliente</th><th class="derecha">Recibido</th><th>Retenciones</th><th>Banco</th></tr>
+{% for p in pagos %}<tr><td>{{ p.fecha|fecha }}</td><td>{{ p.cliente.nombre }}</td><td class="derecha">{{ p.monto_recibido|rd }}</td>
+<td>{{ (p.itbis_retenido + p.isr_retenido)|rd }}{% if (p.itbis_retenido + p.isr_retenido) and not p.comprobante_retencion %} <span class="etq naranja">sin comprobante</span>{% endif %}</td>
+<td>{{ 'conciliado' if p.conciliado else '' }}</td></tr>
+{% else %}<tr><td colspan="5" class="vacio">Sin pagos.</td></tr>{% endfor %}</table>
+</div>
+</div>
+{% endblock %}

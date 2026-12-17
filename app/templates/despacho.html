@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Despacho</h1>
+<p class="sub">Los pedidos por WhatsApp entran solos. Aquí se registran los que llegan por teléfono, y se ven rutas y cajas. Corte: 12:00; la ruta sale a las 12:30.</p>
+
+<div class="tarjeta">
+<h3 style="margin-top:0">Pedido por teléfono</h3>
+<form method="post" action="/despacho/pedido" class="linea">
+  <div><label>Obra</label><select name="obra_id" required>{% for o in obras %}<option value="{{ o.id }}">{{ o.cliente.nombre }} · {{ o.nombre }}</option>{% endfor %}</select></div>
+  <div><label>Operación</label><select name="tipo"><option value="cambio">Cambio (levante)</option><option value="entrega">Entrega</option><option value="retiro">Retiro final</option></select></div>
+  <div><label>Caja</label><select name="tamano">{% for t in TARIFARIO %}<option value="{{ t }}" {{ 'selected' if t==20 }}>{{ t }} yd³</option>{% endfor %}</select></div>
+  <div><label>Material</label><input name="material" placeholder="escombro, tierra…"></div>
+  <div><label>Nota</label><input name="nota"></div>
+  <button>Registrar</button>
+</form>
+</div>
+
+<h2>Pedidos abiertos</h2>
+<table><tr><th>#</th><th>Para</th><th>Cliente / obra</th><th>Operación</th><th>Canal</th><th>Estado</th><th></th></tr>
+{% for p in abiertos %}
+<tr><td>{{ p.id }}</td><td>{{ p.fecha_programada|fecha }}</td><td>{{ p.cliente.nombre }}<div class="nota">{{ p.obra.nombre }}</div></td>
+<td>{{ p.tipo }} · {{ p.tamano_yd3 }} yd³{% if p.material %}<div class="nota">{{ p.material }}</div>{% endif %}</td><td>{{ p.canal }}</td>
+<td><span class="etq {{ p.estado|etq }}">{{ p.estado }}</span>{% if p.ruta %}<div class="nota">ruta {{ p.ruta.codigo_dia_camion }} · parada {{ p.orden }}</div>{% endif %}</td>
+<td>{% if p.estado in ['recibido','por_aprobar','programado'] %}<form method="post" action="/despacho/pedido/{{ p.id }}/cancelar"><button class="peligro">Cancelar</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="vacio">Sin pedidos abiertos.</td></tr>{% endfor %}
+</table>
+<form method="post" action="/despacho/armar-ruta" class="linea" style="margin-top:10px">
+  <div><label>Armar la ruta ahora para</label><input type="date" name="fecha" value="{{ hoy.isoformat() }}"></div>
+  <button class="secundario">Armar ruta</button>
+</form>
+
+<h2>Rutas de los últimos 7 días</h2>
+<table><tr><th>Fecha</th><th>Día de camión</th><th>Paradas</th><th>Estado</th><th>Camión</th><th>App del auxiliar</th></tr>
+{% for r in rutas %}
+<tr><td>{{ r.fecha|fecha }}</td><td>{{ r.codigo_dia_camion }}</td>
+<td>{% for p in r.pedidos %}<div>{{ p.orden }}. {{ p.tipo }} · {{ p.obra.nombre }} <span class="etq {{ p.estado|etq }}">{{ p.estado }}</span>{% if p.conduce_num %} <span class="nota">{{ p.conduce_num }}</span>{% endif %}</div>{% endfor %}</td>
+<td><span class="etq {{ r.estado|etq }}">{{ r.estado }}</span></td>
+<td>{{ 'Confirmado' if r.camion_confirmado else 'Sin confirmar' }}{% if r.costo_camion %}<div class="nota">{{ r.costo_camion|rd }}</div>{% endif %}</td>
+<td><a href="/ruta/{{ r.token_app }}" target="_blank">Abrir</a></td></tr>
+{% else %}<tr><td colspan="6" class="vacio">Sin rutas.</td></tr>{% endfor %}
+</table>
+
+<h2>Cajas</h2>
+<table><tr><th>Caja</th><th>Tamaño</th><th>Ubicación</th><th>Obra</th><th>Desde</th><th>Inspección</th><th>Estado</th></tr>
+{% for c in cajas %}
+<tr><td>{{ c.numero }}</td><td>{{ c.tamano_yd3 }} yd³</td><td><span class="etq {{ c.ubicacion|etq }}">{{ c.ubicacion }}</span></td>
+<td>{{ c.obra.nombre if c.obra else "" }}</td><td>{{ c.desde|fecha }}</td><td>{{ c.ultima_inspeccion|fecha }}</td>
+<td><form method="post" action="/despacho/caja/{{ c.id }}" class="linea"><select name="estado" onchange="this.form.submit()">
+{% for e in ['apta','reparar','fuera'] %}<option {{ 'selected' if c.estado==e }}>{{ e }}</option>{% endfor %}</select></form></td></tr>
+{% endfor %}
+</table>
+{% endblock %}

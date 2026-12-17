@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>CRM y ventas</h1>
+<p class="sub">El bot da seguimiento los días 2, 7, 14 y 30, y luego una vez al mes. Mario visita; aquí se anota la visita y se cotiza.</p>
+
+<div class="kpis">
+{% for e in ETAPAS %}<div class="kpi"><div class="etiqueta">{{ e|capitalize }}</div><div class="valor">{{ embudo[e] }}</div></div>{% endfor %}
+</div>
+
+<div class="pestanas">
+{% for e in ['abiertos'] + ETAPAS + ['todos'] %}<a href="/crm?etapa={{ e }}" class="{{ 'activo' if etapa==e }}">{{ e }}</a>{% endfor %}
+</div>
+
+<table><tr><th>Empresa</th><th>Contacto</th><th>Zona</th><th>Levantes/mes</th><th>Etapa</th><th>Último contacto</th><th>Próximo seguimiento</th></tr>
+{% for p in prospectos %}
+<tr><td><a href="/crm/{{ p.id }}">{{ p.empresa }}</a>{% if p.no_contactar %} <span class="etq rojo">no contactar</span>{% endif %}</td>
+<td>{{ p.contacto or "" }}<div class="nota">{{ p.telefono or "" }} {{ p.correo or "" }}</div></td><td>{{ p.zona or "" }}</td>
+<td>{{ p.levantes_mes_estimados|num(1) if p.levantes_mes_estimados else "" }}</td>
+<td><span class="etq {{ p.etapa|etq }}">{{ p.etapa }}</span></td><td>{{ p.ultimo_contacto|fecha }}</td>
+<td class="{{ 'mal' if p.proximo_seguimiento and p.proximo_seguimiento < hoy }}">{{ p.proximo_seguimiento|fecha }}</td></tr>
+{% else %}<tr><td colspan="7" class="vacio">Sin prospectos en esta vista.</td></tr>{% endfor %}
+</table>
+
+<div class="fila">
+<div class="col">
+<h2>Agenda de visitas sugerida</h2>
+<p class="nota">Los 15 de más volumen estimado. <a href="/crm/agenda.ics">Descargar para Google Calendar</a> (3 visitas por día hábil desde mañana).</p>
+<table><tr><th>Empresa</th><th>Zona</th><th>Levantes/mes</th></tr>
+{% for p in agenda %}<tr><td><a href="/crm/{{ p.id }}">{{ p.empresa }}</a></td><td>{{ p.zona or "" }}</td><td>{{ p.levantes_mes_estimados|num(1) if p.levantes_mes_estimados else "" }}</td></tr>
+{% else %}<tr><td colspan="3" class="vacio">Nada que visitar.</td></tr>{% endfor %}
+</table>
+<h2>Últimas cotizaciones</h2>
+<table><tr><th>Número</th><th>Prospecto</th><th>Total</th><th>Estado</th></tr>
+{% for c in cotizaciones %}<tr><td><a href="/crm/cotizaciones/{{ c.id }}/imprimir">{{ c.numero }}</a></td><td>{{ c.prospecto.empresa if c.prospecto else "" }}</td><td>{{ c.total|rd }}</td><td><span class="etq {{ c.estado|etq }}">{{ c.estado }}</span></td></tr>
+{% else %}<tr><td colspan="4" class="vacio">Sin cotizaciones.</td></tr>{% endfor %}
+</table>
+</div>
+<div class="col">
+<h2>Nuevo prospecto</h2>
+<form method="post" action="/crm/nuevo" class="tarjeta rejilla">
+  <div class="ancho"><label>Empresa</label><input name="empresa" required></div>
+  <div><label>Contacto</label><input name="contacto"></div>
+  <div><label>Cargo</label><input name="cargo"></div>
+  <div><label>Teléfono</label><input name="telefono"></div>
+  <div><label>Correo</label><input name="correo" type="email"></div>
+  <div><label>Zona</label><select name="zona"><option></option>{% for z in ['Casa de Campo','Cap Cana','Punta Cana','Bávaro','Miches','La Romana','Higüey'] %}<option>{{ z }}</option>{% endfor %}</select></div>
+  <div><label>Levantes al mes (estimado)</label><input name="levantes" inputmode="decimal"></div>
+  <div><label>Fuente</label><select name="fuente">{% for f in ['visita','referido','lista_desarrolladores','whatsapp','web','feria'] %}<option>{{ f }}</option>{% endfor %}</select></div>
+  <div><label><input type="checkbox" name="whatsapp_optin" value="true"> Aceptó WhatsApp</label></div>
+  <div class="ancho"><button>Crear</button></div>
+</form>
+</div>
+</div>
+{% endblock %}

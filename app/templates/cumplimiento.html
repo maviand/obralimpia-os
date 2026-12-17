@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Cumplimiento</h1>
+<p class="sub">Calendario fiscal, permisos y normas. La DGII solo tiene API para la factura electrónica; las declaraciones se suben en la Oficina Virtual con los archivos de Reportes.</p>
+
+<h2>Obligaciones {{ 'de todo el año' if todas else 'de los próximos 60 días' }}</h2>
+<p class="nota"><a href="/cumplimiento?todas={{ 'false' if todas else 'true' }}">{{ 'Ver solo las próximas' if todas else 'Ver todas' }}</a></p>
+<table><tr><th>Vence</th><th>Obligación</th><th>Período</th><th>Entidad</th><th>Responsable</th><th>Estado</th><th></th></tr>
+{% for o in obligaciones %}
+<tr><td class="{{ 'mal' if o.vence < hoy and o.estado != 'presentada' else ('alerta' if (o.vence - hoy).days <= 5 and o.estado != 'presentada') }}">{{ o.vence|fecha }}</td>
+<td>{{ o.codigo }}<div class="nota">{{ o.nombre }}</div></td><td>{{ o.periodo or "" }}</td><td>{{ o.entidad }}</td><td>{{ o.responsable }}</td>
+<td><span class="etq {{ o.estado|etq }}">{{ o.estado }}</span>{% if o.monto %}<div class="nota">{{ o.monto|rd }}</div>{% endif %}</td>
+<td><form method="post" action="/obligaciones/{{ o.id }}" class="linea"><select name="estado">{% for e in ['pendiente','preparada','presentada'] %}<option {{ 'selected' if o.estado==e }}>{{ e }}</option>{% endfor %}</select>
+<input name="monto" placeholder="monto" style="width:90px" value="{{ o.monto or '' }}"><button class="secundario">Guardar</button></form></td></tr>
+{% else %}<tr><td colspan="7" class="vacio">Nada pendiente.</td></tr>{% endfor %}
+</table>
+
+<h2>Permisos y trámites</h2>
+<table><tr><th>Trámite</th><th>Entidad</th><th>Estado</th><th>Número</th><th>Vence</th><th>Próximo paso</th><th>Responsable</th><th></th></tr>
+{% for t in tramites %}{% set f = "tr" ~ t.id %}
+<tr><td>{{ t.nombre }}</td><td>{{ t.entidad }}</td>
+<td><select name="estado" form="{{ f }}">{% for e in ['pendiente','en_tramite','vigente','vencido'] %}<option {{ 'selected' if t.estado==e }}>{{ e }}</option>{% endfor %}</select></td>
+<td><input name="numero" form="{{ f }}" value="{{ t.numero or '' }}" style="width:110px"></td>
+<td><input type="date" name="vence" form="{{ f }}" value="{{ t.vence.isoformat() if t.vence else '' }}"></td>
+<td><input name="proximo_paso" form="{{ f }}" value="{{ t.proximo_paso or '' }}"></td>
+<td><input name="responsable" form="{{ f }}" value="{{ t.responsable or '' }}" style="width:100px"></td>
+<td><form id="{{ f }}" method="post" action="/tramites/{{ t.id }}"><button class="secundario">Guardar</button></form></td></tr>
+{% endfor %}
+</table>
+
+<div class="fila">
+<div class="col">
+<h2>Gasoil óptimo (MICM)</h2>
+<p class="nota">Base del ajuste: {% if base %}<strong>{{ base.precio|rd }}</strong> (semana del {{ base.semana }}){% else %}<span class="mal">falta (pregunta E6: semana del 4 de enero de 2027)</span>{% endif %}. El bot busca el precio cada viernes y sábado; si no lo encuentra, anótelo aquí.</p>
+<form method="post" action="/combustible" class="tarjeta rejilla">
+  <div><label>Semana que empieza</label><input type="date" name="semana_inicio" required></div>
+  <div><label>Precio por galón</label><input name="precio" required></div>
+  <div class="ancho"><label>Fuente</label><input name="fuente" value="MICM, aviso semanal de precios"></div>
+  <div class="ancho"><label><input type="checkbox" name="es_base" value="true"> Usar como precio base del contrato (solo Mario)</label></div>
+  <div class="ancho"><button>Guardar</button></div>
+</form>
+<table><tr><th>Semana</th><th class="derecha">Precio</th><th>Fuente</th></tr>
+{% for p in precios %}<tr><td>{{ p.semana_inicio|fecha }}</td><td class="derecha">{{ p.gasoil_optimo|rd }}</td><td class="nota">{{ p.fuente }}</td></tr>
+{% else %}<tr><td colspan="3" class="vacio">Sin precios.</td></tr>{% endfor %}</table>
+</div>
+<div class="col">
+<h2>Cambios en normas</h2>
+{% for a in avisos %}
+<div class="tarjeta"><strong>{{ a.titulo }}</strong> <span class="etq {{ 'rojo' if a.impacto=='alto' else ('naranja' if a.impacto=='revisar' else '') }}">{{ a.impacto }}</span>
+<div class="nota">{{ a.fuente }} · {{ a.detectado|fechahora }}{% if a.url %} · <a href="{{ a.url }}" target="_blank" rel="noopener">fuente</a>{% endif %}</div>
+{% if a.resumen %}<div>{{ a.resumen }}</div>{% endif %}
+{% if not a.revisado %}<form method="post" action="/avisos/{{ a.id }}/revisado"><button class="secundario">Revisado</button></form>{% endif %}</div>
+{% else %}<p class="vacio">Sin avisos. El bot revisa cada lunes.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}

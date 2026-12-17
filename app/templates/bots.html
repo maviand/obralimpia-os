@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Bots</h1>
+<p class="sub">Horario de Santo Domingo. Cada bot deja constancia de lo que hizo; si uno falla, los demás siguen y el error aparece aquí.</p>
+<table><tr><th>Bot</th><th>Qué hace y cuándo</th><th></th></tr>
+{% for n, d in tareas %}<tr><td><a href="/bots?bot={{ n }}">{{ n }}</a></td><td>{{ d }}</td>
+<td><form method="post" action="/bots/{{ n }}/correr"><button class="secundario">Correr ahora</button></form></td></tr>{% endfor %}
+</table>
+<h2>Registro{% if bot %} de {{ bot }} · <a href="/bots">ver todos</a>{% endif %}</h2>
+<table><tr><th>Hora</th><th>Bot</th><th>Acción</th><th>Detalle</th></tr>
+{% for r in registro %}<tr><td>{{ r.en|fechahora }}</td><td>{{ r.bot }}</td><td><span class="etq {{ 'rojo' if r.nivel=='error' else ('naranja' if r.nivel=='aviso') }}">{{ r.accion }}</span></td><td>{{ r.detalle }}</td></tr>
+{% else %}<tr><td colspan="4" class="vacio">Sin registros.</td></tr>{% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block contenido %}
+<p><a href="/crm">← CRM</a></p>
+<h1>{{ p.empresa }} <span class="etq {{ p.etapa|etq }}">{{ p.etapa }}</span></h1>
+<p class="sub">Fuente: {{ p.fuente }} · seguimientos del bot: {{ p.seguimientos_hechos }} · próximo: {{ p.proximo_seguimiento|fecha or "ninguno" }}
+{% if p.cliente_id %} · <a href="/clientes/{{ p.cliente_id }}">ver cliente</a>{% endif %}</p>
+
+<div class="fila">
+<div class="col">
+<h2>Datos</h2>
+<form method="post" action="/crm/{{ p.id }}/editar" class="tarjeta rejilla">
+  <div><label>Contacto</label><input name="contacto" value="{{ p.contacto or '' }}"></div>
+  <div><label>Cargo</label><input name="cargo" value="{{ p.cargo or '' }}"></div>
+  <div><label>Teléfono</label><input name="telefono" value="{{ p.telefono or '' }}"></div>
+  <div><label>Correo</label><input name="correo" value="{{ p.correo or '' }}"></div>
+  <div><label>Zona</label><input name="zona" value="{{ p.zona or '' }}"></div>
+  <div><label>Levantes al mes</label><input name="levantes" value="{{ p.levantes_mes_estimados or '' }}"></div>
+  <div><label>Etapa</label><select name="etapa">{% for e in ETAPAS %}<option {{ 'selected' if p.etapa==e }}>{{ e }}</option>{% endfor %}</select></div>
+  <div><label>Próximo seguimiento</label><input type="date" name="proximo" value="{{ p.proximo_seguimiento.isoformat() if p.proximo_seguimiento else '' }}"></div>
+  <div><label><input type="checkbox" name="whatsapp_optin" value="true" {{ 'checked' if p.whatsapp_optin }}> Aceptó WhatsApp</label></div>
+  <div><label><input type="checkbox" name="no_contactar" value="true" {{ 'checked' if p.no_contactar }}> No contactar</label></div>
+  <div class="ancho"><label>Motivo de pérdida</label><input name="motivo_perdida" value="{{ p.motivo_perdida or '' }}"></div>
+  <div class="ancho"><button>Guardar</button></div>
+</form>
+
+<h2>Anotar actividad</h2>
+<form method="post" action="/crm/{{ p.id }}/actividad" class="tarjeta rejilla">
+  <div><label>Tipo</label><select name="tipo"><option>visita</option><option>llamada</option><option>whatsapp</option><option>correo</option><option>nota</option></select></div>
+  <div><label>Levantes al mes (si se supo)</label><input name="levantes"></div>
+  <div class="ancho"><label>Qué pasó</label><textarea name="resumen" rows="3" required></textarea></div>
+  <div class="ancho"><button>Anotar</button></div>
+</form>
+</div>
+
+<div class="col">
+<h2>Cotizar</h2>
+<form method="post" action="/crm/{{ p.id }}/cotizar" class="tarjeta rejilla">
+  {% for t, tar in TARIFARIO.items() %}<div><label>Levantes de {{ t }} yd³ al mes ({{ tar.precio|rd }})</label><input name="t{{ t }}" type="number" min="0" value="0"></div>{% endfor %}
+  <div class="ancho"><label><input type="checkbox" name="lanzamiento" value="1" checked> Precio de lanzamiento (20 yd³ a RD$16,000 por 4 meses, firmando hasta el 30/06/2027)</label></div>
+  <div class="ancho nota">Más de 10 levantes al mes es contrato de volumen: la cotización pasa a la bandeja de Mario antes de salir.</div>
+  <div class="ancho"><button>Cotizar y enviar</button></div>
+</form>
+{% for c in cotizaciones %}<div class="nota"><a href="/crm/cotizaciones/{{ c.id }}/imprimir">{{ c.numero }}</a> · {{ c.fecha|fecha }} · {{ c.total|rd }} · <span class="etq {{ c.estado|etq }}">{{ c.estado }}</span></div>{% endfor %}
+
+{% if not p.cliente_id %}
+<h2>Convertir en cliente</h2>
+<form method="post" action="/crm/{{ p.id }}/convertir" class="tarjeta rejilla">
+  <div><label>RNC o cédula</label><input name="rnc"></div>
+  <div><label>Tipo</label><select name="tipo"><option>empresa</option><option>persona</option><option>estado</option></select></div>
+  <div class="ancho"><label>Primera obra</label><input name="obra_nombre" required></div>
+  <div><label>Complejo</label><select name="complejo"><option></option>{% for z in ['Casa de Campo','Cap Cana','Punta Cana','Miches'] %}<option>{{ z }}</option>{% endfor %}</select></div>
+  <div><label><input type="checkbox" name="lanzamiento" value="true" checked> Precio de lanzamiento</label></div>
+  <div><label><input type="checkbox" name="parte_vinculada" value="true"> Parte vinculada (Aybar)</label></div>
+  <div class="ancho"><button class="verde">Crear cliente y enviar contrato</button></div>
+</form>
+{% endif %}
+
+<h2>Historial</h2>
+{% for a in p.actividades %}<div class="tarjeta"><strong>{{ a.tipo }}</strong> · {{ a.fecha|fechahora }} · {{ a.por }}<div>{{ a.resumen }}</div></div>
+{% else %}<p class="vacio">Sin actividad.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}

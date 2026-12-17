@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Tablero</h1>
+<p class="sub">{{ hoy|fecha }} · lo que hicieron los bots y lo que necesita una persona.</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="etiqueta">Levantes del mes</div><div class="valor">{{ k_mes.levantes }}</div>
+    <div class="meta">Hoy: {{ k_hoy.levantes }}</div></div>
+  <div class="kpi"><div class="etiqueta">Levantes por día de camión</div>
+    <div class="valor {{ 'ok' if (k_mes.levantes_por_dia or 0) >= k_mes.meta_levantes_por_dia else 'alerta' }}">{{ k_mes.levantes_por_dia if k_mes.levantes_por_dia is not none else "–" }}</div>
+    <div class="meta">Meta ≥ {{ k_mes.meta_levantes_por_dia }}</div></div>
+  <div class="kpi"><div class="etiqueta">Utilización de cajas</div>
+    <div class="valor {{ 'ok' if (k_mes.utilizacion_cajas or 0) >= 85 else 'alerta' }}">{{ k_mes.utilizacion_cajas }}%</div>
+    <div class="meta">{{ k_mes.cajas_en_obra }} de {{ k_mes.cajas_total }} en obra · meta 85%</div></div>
+  <div class="kpi"><div class="etiqueta">Ingresos del mes (sin ITBIS)</div><div class="valor">{{ er.ingresos|rd }}</div>
+    <div class="meta">EBITDA {{ er.ebitda|rd }}</div></div>
+  <div class="kpi"><div class="etiqueta">Por cobrar</div><div class="valor">{{ cobro.cartera|rd }}</div>
+    <div class="meta {{ 'mal' if cobro.pct_mas_45 >= 10 else 'ok' }}">{{ cobro.pct_mas_45 }}% con más de 45 días · meta &lt; 10%</div></div>
+  <div class="kpi"><div class="etiqueta">Días promedio de cobro</div>
+    <div class="valor {{ 'mal' if (cobro.dias_promedio_cobro or 0) > 30 else 'ok' }}">{{ cobro.dias_promedio_cobro if cobro.dias_promedio_cobro is not none else "–" }}</div>
+    <div class="meta">Meta ≤ 30</div></div>
+</div>
+
+<div class="fila">
+  <div class="col">
+    <h2>Necesita una persona ({{ n_pendientes }})</h2>
+    {% for a in pendientes %}
+      <div class="tarjeta"><strong>{{ a.titulo }}</strong> <span class="etq naranja">{{ a.area }}</span>
+        {% if a.auto_aprobar_en %}<div class="nota">Sale sola a las {{ a.auto_aprobar_en.strftime("%H:%M") }} si nadie la cambia.</div>{% endif %}
+        <div class="nota">{{ a.detalle[:160] }}{% if a.detalle|length > 160 %}…{% endif %}</div></div>
+    {% else %}<p class="vacio">Nada pendiente.</p>{% endfor %}
+    {% if n_pendientes %}<a class="boton" href="/bandeja">Abrir la bandeja</a>{% endif %}
+
+    <h2>Rutas</h2>
+    {% for r in rutas %}
+      <div class="tarjeta">{{ r.fecha|fecha }} · {{ r.codigo_dia_camion }} · {{ r.pedidos|length }} servicios
+        <span class="etq {{ r.estado|etq }}">{{ r.estado }}</span>
+        {% if r.camion_confirmado %}<span class="etq verde">camión confirmado</span>{% elif r.estado in ['enviada','en_curso'] %}<span class="etq rojo">camión sin confirmar</span>{% endif %}</div>
+    {% else %}<p class="vacio">Sin rutas para hoy ni mañana todavía. La ruta se arma sola a las 12:00.</p>{% endfor %}
+  </div>
+  <div class="col">
+    <h2>Pedidos abiertos</h2>
+    <table><tr><th>Fecha</th><th>Cliente / obra</th><th>Tipo</th><th>Estado</th></tr>
+    {% for p in abiertos %}
+      <tr><td>{{ p.fecha_programada|fecha }}</td><td>{{ p.cliente.nombre }}<div class="nota">{{ p.obra.nombre }}</div></td>
+      <td>{{ p.tipo }} {{ p.tamano_yd3 }} yd³</td><td><span class="etq {{ p.estado|etq }}">{{ p.estado }}</span></td></tr>
+    {% else %}<tr><td colspan="4" class="vacio">Sin pedidos abiertos.</td></tr>{% endfor %}
+    </table>
+    <h2>Lo último que hicieron los bots</h2>
+    <table>
+    {% for r in registro %}
+      <tr><td class="nota">{{ r.en|fechahora }}</td><td><span class="etq">{{ r.bot }}</span></td>
+      <td class="{{ 'mal' if r.nivel=='error' else 'alerta' if r.nivel=='aviso' }}">{{ r.detalle[:120] }}</td></tr>
+    {% endfor %}
+    </table>
+  </div>
+</div>
+{% endblock %}

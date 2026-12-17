@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Reportes</h1>
+<p class="sub">Paquete mensual para socios y contador, y los formatos de la DGII listos para subir a la Oficina Virtual (la DGII no tiene API para declarar).</p>
+<form method="get" class="linea"><div><label>Mes</label><input type="month" name="mes" value="{{ mes }}"></div><button class="secundario">Ver</button></form>
+
+<div class="acciones" style="margin:14px 0">
+  <a class="boton" href="/reportes/paquete.xlsx?mes={{ mes }}">Paquete mensual (Excel)</a>
+  <a class="boton secundario" href="/reportes/606.txt?mes={{ mes }}">Formato 606 (TXT)</a>
+  <a class="boton secundario" href="/reportes/607.txt?mes={{ mes }}">Formato 607 (TXT)</a>
+  <a class="boton secundario" href="/contabilidad?vista=resultados&mes={{ mes }}">Estados financieros</a>
+</div>
+
+<div class="fila">
+<div class="col">
+<h2>Operación</h2>
+<table>
+<tr><td>Levantes</td><td class="derecha">{{ k.levantes }}</td></tr>
+<tr><td>Días de camión</td><td class="derecha">{{ k.dias_camion }}</td></tr>
+<tr><td>Levantes por día de camión (meta {{ k.meta_levantes_por_dia }})</td><td class="derecha">{{ k.levantes_por_dia if k.levantes_por_dia is not none else "–" }}</td></tr>
+<tr><td>A tiempo</td><td class="derecha">{{ k.pct_a_tiempo if k.pct_a_tiempo is not none else "–" }}%</td></tr>
+<tr><td>Viajes fallidos</td><td class="derecha">{{ k.pct_fallidos if k.pct_fallidos is not none else "–" }}%</td></tr>
+<tr><td>Con conduce firmado y ticket de vertido</td><td class="derecha">{{ k.pct_documentados if k.pct_documentados is not none else "–" }}%</td></tr>
+<tr><td>Utilización de cajas (hoy)</td><td class="derecha">{{ k.utilizacion_cajas }}%</td></tr>
+<tr><td>Toneladas estimadas</td><td class="derecha">{{ k.toneladas_estimadas }}</td></tr>
+</table>
+<h2>Resultados</h2>
+<table>
+<tr><td>Ingresos</td><td class="derecha">{{ er.ingresos|rd }}</td></tr>
+<tr><td>Costo de operación</td><td class="derecha">{{ er.costos|rd }}</td></tr>
+<tr><td>Gastos</td><td class="derecha">{{ er.gastos|rd }}</td></tr>
+<tr><td><strong>EBITDA</strong></td><td class="derecha"><strong>{{ er.ebitda|rd }}</strong></td></tr>
+<tr><td>Resultado neto</td><td class="derecha">{{ er.neto|rd }}</td></tr>
+</table>
+</div>
+<div class="col">
+<h2>IT-1 (ITBIS)</h2>
+<table>
+<tr><td>Ventas gravadas</td><td class="derecha">{{ it1.ventas_gravadas|rd }}</td></tr>
+<tr><td>ITBIS facturado</td><td class="derecha">{{ it1.itbis_facturado|rd }}</td></tr>
+<tr><td>ITBIS en compras (adelantado)</td><td class="derecha">{{ it1.itbis_compras|rd }}</td></tr>
+<tr><td>ITBIS que nos retuvieron (con comprobante)</td><td class="derecha">{{ it1.itbis_retenido_por_clientes|rd }}</td></tr>
+<tr><td>ITBIS que retuvimos a terceros</td><td class="derecha">{{ it1.itbis_retenido_a_terceros|rd }}</td></tr>
+<tr><td><strong>A pagar</strong></td><td class="derecha"><strong>{{ it1.a_pagar|rd }}</strong></td></tr>
+<tr><td>Saldo a favor</td><td class="derecha">{{ it1.saldo_a_favor|rd }}</td></tr>
+</table>
+<h2>IR-17 (retenciones a terceros)</h2>
+<table><tr><th>Proveedor</th><th>Concepto</th><th class="derecha">ISR retenido</th></tr>
+{% for p, c, m in ir17.detalle %}<tr><td>{{ p }}</td><td>{{ c }}</td><td class="derecha">{{ m|rd }}</td></tr>{% else %}<tr><td colspan="3" class="vacio">Sin retenciones.</td></tr>{% endfor %}
+<tr><td colspan="2"><strong>Total</strong></td><td class="derecha"><strong>{{ ir17.isr_retenido|rd }}</strong></td></tr></table>
+<p class="nota">Cifras preparadas por los bots; el contador las revisa antes de presentar. Los archivos 606 y 607 dejan fuera los datos de prueba; estas cifras los incluyen.</p>
+</div>
+</div>
+<h2>Resumen de hoy (el que recibe el supervisor a las 17:30)</h2>
+<pre class="texto">{{ resumen }}</pre>
+{% endblock %}

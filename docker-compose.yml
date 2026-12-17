@@ -1,0 +1,49 @@
+# Servidor de ObraLimpia OS: aplicación + Postgres + respaldo diario.
+# Uso: cp .env.example .env (y llénelo, incluido POSTGRES_PASSWORD) && docker compose up -d
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://obralimpia:${POSTGRES_PASSWORD}@db/obralimpia
+      OBRALIMPIA_BOTS: "1"
+    volumes:
+      - datos:/app/data
+    ports:
+      - "127.0.0.1:8000:8000"   # detrás de Caddy o Nginx con HTTPS
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: obralimpia
+      POSTGRES_USER: obralimpia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: America/Santo_Domingo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U obralimpia"]
+      interval: 10s
+      retries: 5
+
+  respaldo:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: America/Santo_Domingo
+    volumes:
+      - ./respaldos:/respaldos
+      - datos:/datos:ro
+      - ./respaldo.sh:/respaldo.sh:ro
+    depends_on: [db]
+    entrypoint: ["sh", "/respaldo.sh"]
+
+volumes:
+  pgdata:
+  datos:

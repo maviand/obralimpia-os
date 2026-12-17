@@ -1,0 +1,16 @@
+{% extends "documento.html" %}
+{% block doc %}
+<div class="encabezado"><img src="/static/img/obralimpia_logo.png" alt="ObraLimpia">
+  <div class="derecha"><h2 style="margin:0">Cotización {{ cot.numero }}</h2><div>Fecha: {{ cot.fecha|fecha }}</div><div>Válida hasta: {{ cot.valida_hasta|fecha }}</div></div></div>
+<p><strong>Para:</strong> {{ cot.prospecto.empresa if cot.prospecto else "" }}{% if cot.prospecto and cot.prospecto.contacto %}, atención {{ cot.prospecto.contacto }}{% endif %}</p>
+<table><tr><th>Concepto</th><th class="derecha">Levantes al mes</th><th class="derecha">Precio</th><th class="derecha">Importe</th></tr>
+{% for l in cot.lineas %}<tr><td>{{ l.concepto }}</td><td class="derecha">{{ l.cantidad }}</td><td class="derecha">{{ l.precio|rd }}</td><td class="derecha">{{ (l.cantidad*l.precio)|rd }}</td></tr>{% endfor %}
+</table>
+<table class="totales"><tr><td>Subtotal mensual estimado</td><td class="derecha">{{ cot.subtotal|rd }}</td></tr>
+<tr><td>ITBIS 18%</td><td class="derecha">{{ cot.itbis|rd }}</td></tr>
+<tr class="total"><td>Total</td><td class="derecha">{{ cot.total|rd }}</td></tr></table>
+<h3>Qué incluye cada levante</h3>
+<p>Entrega de la caja, hasta 7 días en obra, retiro, transporte, vertido en sitio autorizado y comprobante de disposición. Pida el cambio antes de las 12:00 y lo hacemos el mismo día.</p>
+<p class="nota">Cargos aparte: día adicional RD$500, viaje fallido RD$6,000, sobrepeso RD$1,500 por tonelada, limpieza RD$2,500, reubicación RD$5,000. El 20% del precio se ajusta con el precio semanal del gasoil del MICM. Materiales prohibidos: {{ prohibidos }}.</p>
+<p class="nota">Pago por transferencia a ObraLimpia, SRL. El primer levante de un cliente nuevo se paga por adelantado.</p>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block contenido %}
+<p><a href="/facturas">← Facturas</a></p>
+<h1>{{ f.encf }} <span class="etq {{ f.estado|etq }}">{{ f.estado }}</span></h1>
+<p class="sub">{{ TIPOS.get(f.tipo_ecf, f.tipo_ecf) }} · <a href="/clientes/{{ f.cliente_id }}">{{ f.cliente.nombre }}</a> · DGII: {{ f.ecf_estado or "—" }}{% if f.ecf_codigo_seguridad %} · código {{ f.ecf_codigo_seguridad }}{% endif %}</p>
+<div class="kpis">
+  <div class="kpi"><div class="etiqueta">Total</div><div class="valor">{{ f.total|rd }}</div><div class="meta">ITBIS {{ f.itbis|rd }}</div></div>
+  {% if f.tipo_ecf != 'E34' %}<div class="kpi"><div class="etiqueta">Saldo</div><div class="valor {{ 'mal' if saldo > 0 and dias > 0 }}">{{ saldo|rd }}</div><div class="meta">Vence {{ f.vence|fecha }}{% if dias > 0 and saldo > 0 %} · {{ dias }} días vencida{% endif %}</div></div>{% endif %}
+</div>
+<table><tr><th>Concepto</th><th>Cuenta</th><th class="derecha">Cantidad</th><th class="derecha">Precio</th><th class="derecha">Importe</th></tr>
+{% for l in f.lineas %}<tr><td>{{ l.concepto }}</td><td>{{ l.cuenta_codigo }}</td><td class="derecha">{{ l.cantidad|num(2) }}</td><td class="derecha">{{ l.precio|rd }}</td><td class="derecha">{{ l.monto|rd }}</td></tr>{% endfor %}
+</table>
+<p class="acciones" style="margin-top:12px"><a class="boton secundario" href="/facturas/{{ f.id }}/imprimir" target="_blank">Ver como el cliente</a>
+<form method="post" action="/facturas/{{ f.id }}/reenviar" style="display:inline"><button class="secundario">Reenviar al cliente</button></form></p>
+<p class="nota">Enlace del cliente: <code>/d/factura/{{ f.id }}/{{ firma }}</code></p>
+
+<div class="fila">
+<div class="col"><h2>Pagos aplicados</h2>
+<table><tr><th>Fecha</th><th>Referencia</th><th class="derecha">Monto</th></tr>
+{% for a in aplicaciones %}<tr><td>{{ a.pago.fecha|fecha }}</td><td>{{ a.pago.referencia or "" }}</td><td class="derecha">{{ a.monto|rd }}</td></tr>
+{% else %}<tr><td colspan="3" class="vacio">Sin pagos.</td></tr>{% endfor %}</table>
+{% if notas %}<h2>Notas de crédito</h2>{% for n in notas %}<div><a href="/facturas/{{ n.id }}">{{ n.encf }}</a> · {{ n.total|rd }}</div>{% endfor %}{% endif %}
+</div>
+{% if f.tipo_ecf != 'E34' %}
+<div class="col"><h2>Pedir nota de crédito</h2>
+<form method="post" action="/facturas/{{ f.id }}/nota-credito" class="tarjeta rejilla">
+  <div><label>Monto sin ITBIS</label><input name="monto" required></div>
+  <div class="ancho"><label>Motivo</label><input name="motivo" required></div>
+  <div class="ancho"><button class="secundario">Enviar a aprobación</button></div>
+</form></div>
+{% endif %}
+</div>
+{% endblock %}

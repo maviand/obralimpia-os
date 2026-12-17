@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{{ titulo or "ObraLimpia OS" }}{% endblock %} · ObraLimpia</title>
+<link rel="icon" href="/static/img/obralimpia_icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/obralimpia.css">
+{% block cabeza %}{% endblock %}
+</head>
+<body>
+<div class="barra"></div>
+<div class="layout">
+  <nav class="lateral">
+    <a class="logo" href="/"><img src="/static/img/obralimpia_logo.png" alt="ObraLimpia"></a>
+    {% set s = seccion or "" %}
+    <a class="item {{ 'activo' if s=='tablero' }}" href="/">Tablero</a>
+    <a class="item {{ 'activo' if s=='bandeja' }}" href="/bandeja">Bandeja {% if n_pendientes %}<span class="contador">{{ n_pendientes }}</span>{% endif %}</a>
+    <div class="seccion">Operación</div>
+    <a class="item {{ 'activo' if s=='mapa' }}" href="/mapa">Mapa de flota</a>
+    <a class="item {{ 'activo' if s=='despacho' }}" href="/despacho">Despacho</a>
+    <a class="item {{ 'activo' if s=='mensajes' }}" href="/mensajes">Mensajes</a>
+    <div class="seccion">Comercial</div>
+    <a class="item {{ 'activo' if s=='crm' }}" href="/crm">CRM y ventas</a>
+    <a class="item {{ 'activo' if s=='clientes' }}" href="/clientes">Clientes</a>
+    <div class="seccion">Finanzas</div>
+    <a class="item {{ 'activo' if s=='facturas' }}" href="/facturas">Facturas y cobros</a>
+    <a class="item {{ 'activo' if s=='contabilidad' }}" href="/contabilidad">Contabilidad</a>
+    <a class="item {{ 'activo' if s=='reportes' }}" href="/reportes">Reportes</a>
+    <div class="seccion">Control</div>
+    <a class="item {{ 'activo' if s=='cumplimiento' }}" href="/cumplimiento">Cumplimiento</a>
+    <a class="item {{ 'activo' if s=='bots' }}" href="/bots">Bots</a>
+    <a class="item {{ 'activo' if s=='ajustes' }}" href="/ajustes">Ajustes</a>
+    <div class="usuario">{{ usuario.nombre if usuario }} · <a href="/salir">Salir</a></div>
+  </nav>
+  <main>
+    {% if modo != "live" %}<div class="aviso-prueba no-imprimir">Modo de prueba: los mensajes y facturas se guardan aquí pero no salen. Se activa con OBRALIMPIA_MODO=live cuando estén las cuentas de WhatsApp, correo y e-CF.</div>{% endif %}
+    {% if flash %}<div class="flash {{ 'error' if flash_error }}">{{ flash }}</div>{% endif %}
+    {% block contenido %}{% endblock %}
+  </main>
+</div>
+{% block pie %}{% endblock %}
+</body>
+</html>
