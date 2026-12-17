@@ -77,8 +77,23 @@ una solicitud, la API la reintenta con otro modelo. Sin clave de API, el sistema
 - **Tarifa y proveedor reales del vertedero, y la tarifa del camión.**
 - **Tasas de TSS y escala de ISR** para la nómina: confirmar con el contador.
 
+## Aprobar desde WhatsApp
+
+Cada aprobación que no sale sola llega por WhatsApp al supervisor y a los socios del área que tengan su número
+en Ajustes. Se responde `SÍ 12` para aprobar o `NO 12 motivo` para rechazar. Cada uno solo aprueba su área
+(A4): Mario crédito y precios, Manuel flota y pagos a proveedores, Mari Gabi cumplimiento y cobros.
+
 ## Producción
 
-Cualquier servidor con Python sirve (I3 acepta hospedaje fuera del país). Recomendado: Postgres
-(`DATABASE_URL=postgresql+psycopg://...`), una sola copia con `OBRALIMPIA_BOTS=1` y respaldo diario de la base
-y de la carpeta `data/fotos`.
+Cualquier servidor Linux con Docker sirve (I3 acepta hospedaje fuera del país):
+
+```bash
+cp .env.example .env     # llene todo, incluido POSTGRES_PASSWORD, SECRET_KEY y WHATSAPP_APP_SECRET
+docker compose up -d     # aplicación + Postgres + respaldo diario a las 2:00 en ./respaldos (30 días)
+```
+
+Ponga delante Caddy o Nginx con HTTPS apuntando a `127.0.0.1:8000`. Corra una sola copia de la aplicación:
+el horario de bots vive en ella. Copie `./respaldos` fuera del servidor cada semana.
+
+Las pruebas se pueden correr contra Postgres con
+`PRUEBAS_DATABASE_URL=postgresql+psycopg://... python -m pytest -q`.

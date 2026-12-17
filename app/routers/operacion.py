@@ -1,6 +1,9 @@
 """Tablero, bandeja, mapa, despacho, mensajes, app de ruta y webhook de WhatsApp."""
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import secrets
 from datetime import date, timedelta
 
@@ -169,9 +172,24 @@ def wa_verificar(request: Request):
     raise HTTPException(403)
 
 
+def _firma_meta_valida(cuerpo: bytes, firma: str | None) -> bool:
+    """Meta firma cada aviso con HMAC-SHA256 del cuerpo usando el App Secret."""
+    if not settings.whatsapp_app_secret:
+        return settings.modo != "live"  # en live sin secreto no se acepta nada
+    if not firma or not firma.startswith("sha256="):
+        return False
+    esperado = hmac.new(settings.whatsapp_app_secret.encode(), cuerpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(firma[7:], esperado)
+
+
 @router.post("/webhooks/whatsapp")
 async def wa_entrante(request: Request, db: Session = Depends(get_db)):
-    datos = await request.json()
+    cuerpo = await request.body()
+    if not _firma_meta_valida(cuerpo, request.headers.get("X-Hub-Signature-256")):
+        registrar(db, "despacho", "webhook_rechazado", "Aviso de WhatsApp sin firma válida de Meta", "aviso")
+        db.commit()
+        raise HTTPException(403)
+    datos = json.loads(cuerpo or b"{}")
     for entrada in datos.get("entry", []):
         for cambio in entrada.get("changes", []):
             for m in cambio.get("value", {}).get("messages", []):

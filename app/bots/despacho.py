@@ -96,6 +96,27 @@ def buscar_remitente(db: Session, telefono: str):
     return ("desconocido",)
 
 
+def _usuario_interno(db: Session, telefono: str):
+    """Supervisor o socio que escribe desde su WhatsApp registrado (el del supervisor está en Ajustes)."""
+    from app.models import Usuario
+
+    tel = _norm_tel(telefono)
+    if not tel:
+        return None
+    for u in db.scalars(select(Usuario).where(Usuario.activo.is_(True))):
+        if _norm_tel(u.telefono) == tel:
+            return u
+    if _norm_tel(telefono_supervisor(db)) == tel:
+        return db.scalar(select(Usuario).where(Usuario.rol == "supervisor", Usuario.activo.is_(True)))
+    return None
+
+
+def _enlace_bandeja() -> str:
+    from app.config import settings
+
+    return f"{settings.base_url}/bandeja"
+
+
 def avisar_supervisor(db: Session, texto: str, relacion: str | None = None) -> None:
     enviar(db, "whatsapp", telefono_supervisor(db), f"[ObraLimpia OS] {texto}", bot=BOT, relacion=relacion)
 
@@ -190,8 +211,17 @@ def cajas_disponibles(db: Session, tamano: int) -> list[Caja]:
 
 def procesar_entrante(db: Session, msg: Mensaje) -> str | None:
     """Atiende un WhatsApp/SMS entrante. Devuelve la respuesta enviada (o None)."""
-    quien = buscar_remitente(db, msg.contraparte)
     msg.estado = "procesado"
+    usuario = _usuario_interno(db, msg.contraparte)
+    if usuario is not None:
+        from app.aprobaciones import comando_whatsapp
+
+        respuesta = comando_whatsapp(db, usuario, msg.cuerpo) or (
+            "Para aprobar responda SÍ y el número (ej. SÍ 12); para rechazar, NO 12 y el motivo. "
+            f"Pendientes en la bandeja: {_enlace_bandeja()}")
+        enviar(db, "whatsapp", msg.contraparte, respuesta, bot="aprobaciones")
+        return respuesta
+    quien = buscar_remitente(db, msg.contraparte)
     if quien[0] == "proveedor":
         return _respuesta_proveedor(db, msg)
     if quien[0] == "ruta":

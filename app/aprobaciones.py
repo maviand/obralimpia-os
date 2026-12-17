@@ -8,6 +8,8 @@ Reglas de qué necesita aprobación: respuesta A5 del documento de diseño.
 """
 from __future__ import annotations
 
+import re
+
 from collections.abc import Callable
 from datetime import datetime
 
@@ -62,7 +64,52 @@ def solicitar(
     db.add(a)
     db.flush()
     registrar(db, bot, "solicita_aprobacion", f"#{a.id} {titulo}")
+    if auto_aprobar_en is None:  # las que salen solas (la ruta de las 12:30) no molestan por WhatsApp
+        _avisar_por_whatsapp(db, a)
     return a
+
+
+def aprobadores(db: Session, area: str) -> list:
+    """Usuarios que pueden aprobar el área y tienen WhatsApp registrado."""
+    from app.models import Usuario
+
+    return [u for u in db.scalars(select(Usuario).where(Usuario.activo.is_(True), Usuario.telefono.is_not(None)))
+            if u.telefono and (u.rol == "supervisor" or area in (u.areas or []))]
+
+
+def _avisar_por_whatsapp(db: Session, a: Aprobacion) -> None:
+    from app.core import leer_ajuste, rd
+    from app.integrations.mensajeria import enviar
+
+    texto = (f"[ObraLimpia OS] Aprobación #{a.id} ({AREAS.get(a.area, a.area)}): {a.titulo}"
+             + (f" · {rd(a.monto)}" if a.monto else "") + f"\n{a.detalle[:300]}\n\nResponda SÍ {a.id} o NO {a.id}.")
+    destinos = {u.telefono for u in aprobadores(db, a.area)}
+    sup = (leer_ajuste(db, "supervisor") or {}).get("telefono")
+    if sup:
+        destinos.add(sup)
+    for tel in sorted(destinos):
+        enviar(db, "whatsapp", tel, texto, bot="aprobaciones", relacion=f"aprobacion:{a.id}")
+
+
+COMANDO = re.compile(r"^\s*(s[ií]|si|ok|aprobar|aprobado|no|rechazar|rechazado)\s*#?\s*(\d+)\b(.*)$", re.I | re.S)
+
+
+def comando_whatsapp(db: Session, usuario, texto: str) -> str | None:
+    """'SÍ 12' aprueba, 'NO 12 motivo' rechaza. Devuelve la respuesta, o None si el texto no es un comando."""
+    m = COMANDO.match(texto or "")
+    if not m:
+        return None
+    verbo, aid, resto = m.group(1).lower(), int(m.group(2)), m.group(3).strip()
+    a = db.get(Aprobacion, aid)
+    if a is None:
+        return f"No encuentro la aprobación #{aid}."
+    if a.estado != "pendiente":
+        return f"La #{aid} ya estaba {a.estado} ({a.decidida_por or ''})."
+    if not (usuario.rol == "supervisor" or a.area in (usuario.areas or [])):
+        return f"La #{aid} es del área {AREAS.get(a.area, a.area)}; su usuario no la aprueba."
+    aprobar = not verbo.startswith(("no", "rech"))
+    decidir(db, a, aprobar, f"{usuario.nombre} (WhatsApp)", resto or None)
+    return f"#{aid} {'aprobada' if aprobar else 'rechazada'}." + (f" {a.resultado}" if a.resultado else "")
 
 
 def decidir(db: Session, aprobacion: Aprobacion, aprobar: bool, por: str, comentario: str | None = None) -> Aprobacion:

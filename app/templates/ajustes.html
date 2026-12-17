@@ -44,8 +44,10 @@
 </form>
 
 <h2>Usuarios</h2>
-<table><tr><th>Nombre</th><th>Rol</th><th>Aprueba</th></tr>
-{% for x in usuarios %}<tr><td>{{ x.nombre }}<div class="nota">{{ x.correo }}</div></td><td>{{ x.rol }}</td><td>{{ (x.areas or [])|join(", ") if x.rol != 'supervisor' else 'todo (por delegación)' }}</td></tr>{% endfor %}
+<p class="nota">Con el WhatsApp registrado, cada uno recibe las aprobaciones de su área y puede responder "SÍ 12" o "NO 12 motivo".</p>
+<table><tr><th>Nombre</th><th>Rol</th><th>Aprueba</th><th>WhatsApp</th></tr>
+{% for x in usuarios %}<tr><td>{{ x.nombre }}<div class="nota">{{ x.correo }}</div></td><td>{{ x.rol }}</td><td>{{ (x.areas or [])|join(", ") if x.rol != 'supervisor' else 'todo (por delegación)' }}</td>
+<td>{% if x.id == usuario.id or usuario.rol == 'supervisor' %}<form method="post" action="/ajustes/usuario/{{ x.id }}/telefono" class="linea"><input name="telefono" value="{{ x.telefono or '' }}" style="width:120px"><button class="secundario">Guardar</button></form>{% else %}{{ x.telefono or "" }}{% endif %}</td></tr>{% endfor %}
 </table>
 <h2>Cambiar mi clave</h2>
 <form method="post" action="/ajustes/clave" class="tarjeta rejilla">

@@ -53,6 +53,7 @@ class Settings:
     whatsapp_token: str = _env("WHATSAPP_TOKEN")
     whatsapp_phone_id: str = _env("WHATSAPP_PHONE_NUMBER_ID")
     whatsapp_verify_token: str = _env("WHATSAPP_VERIFY_TOKEN", "obralimpia-verificacion")
+    whatsapp_app_secret: str = _env("WHATSAPP_APP_SECRET")  # firma X-Hub-Signature-256 de Meta
 
     # SMS de respaldo (Twilio)
     twilio_sid: str = _env("TWILIO_ACCOUNT_SID")

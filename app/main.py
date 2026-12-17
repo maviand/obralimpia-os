@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Form, Request
@@ -55,13 +56,26 @@ def entrar(request: Request, siguiente: str = "/"):
     return render(request, "entrar.html", titulo="Entrar", siguiente=siguiente)
 
 
+# Freno a intentos repetidos: 5 claves malas en 15 minutos bloquean ese correo desde esa dirección.
+_FALLOS: dict[tuple[str, str], list[float]] = {}
+_MAX_FALLOS, _VENTANA = 5, 15 * 60
+
+
 @app.post("/entrar")
 def entrar_post(request: Request, correo: str = Form(...), clave: str = Form(...), siguiente: str = Form("/"),
                 db: Session = Depends(get_db)):
+    clave_freno = (correo.strip().lower(), request.client.host if request.client else "")
+    ahora_s = time.monotonic()
+    recientes = [t for t in _FALLOS.get(clave_freno, []) if ahora_s - t < _VENTANA]
+    if len(recientes) >= _MAX_FALLOS:
+        return render(request, "entrar.html", titulo="Entrar", siguiente=siguiente,
+                      flash="Demasiados intentos. Espere 15 minutos.", flash_error=True)
     u = autenticar(db, correo, clave)
     if not u:
+        _FALLOS[clave_freno] = recientes + [ahora_s]
         return render(request, "entrar.html", titulo="Entrar", siguiente=siguiente,
                       flash="Correo o clave incorrectos.", flash_error=True)
+    _FALLOS.pop(clave_freno, None)
     request.session["uid"] = u.id
     return RedirectResponse(siguiente if siguiente.startswith("/") and not siguiente.startswith("//") else "/",
                             status_code=303)

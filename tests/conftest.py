@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 _tmp = tempfile.mkdtemp(prefix="obralimpia-test-")
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/prueba.db"
+os.environ["DATABASE_URL"] = os.environ.get("PRUEBAS_DATABASE_URL") or f"sqlite:///{_tmp}/prueba.db"
 os.environ["OBRALIMPIA_BOTS"] = "0"
 os.environ["OBRALIMPIA_MODO"] = "sandbox"
 os.environ["ANTHROPIC_API_KEY"] = ""  # las pruebas usan las reglas, no la API
@@ -34,8 +34,10 @@ def db_limpia():
 def cliente(db_limpia):
     from fastapi.testclient import TestClient
 
+    from app import main
     from app.main import app
 
+    main._FALLOS.clear()
     with TestClient(app) as c:
         yield c
 

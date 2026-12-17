@@ -194,6 +194,17 @@ def ajustes_personal_activo(pid: int, db: Session = Depends(get_db), u: Usuario 
     return volver("/ajustes", ok=f"{p.nombre}: {'activo' if p.activo else 'inactivo'}.")
 
 
+@router.post("/ajustes/usuario/{uid}/telefono")
+def ajustes_usuario_telefono(uid: int, telefono: str = Form(""), db: Session = Depends(get_db),
+                             u: Usuario = Depends(usuario_actual)):
+    if uid != u.id and u.rol != "supervisor":
+        raise HTTPException(403, "Solo el supervisor cambia el WhatsApp de otro usuario.")
+    x = _get(db, Usuario, uid)
+    x.telefono = telefono.strip() or None
+    db.commit()
+    return volver("/ajustes", ok=f"WhatsApp de {x.nombre} guardado: recibirá las aprobaciones de su área.")
+
+
 @router.post("/ajustes/clave")
 def ajustes_clave(actual: str = Form(...), nueva: str = Form(...), db: Session = Depends(get_db),
                   u: Usuario = Depends(usuario_actual)):
