@@ -13,6 +13,8 @@ from app.db import get_db
 from app.models import Usuario
 
 ITERACIONES = 240_000
+# Clave de arranque que aparece en el código y el README: en modo live nadie puede seguir usándola.
+CLAVE_POR_DEFECTO = "obralimpia2027"
 
 
 def hash_clave(clave: str) -> str:
@@ -33,6 +35,12 @@ def verificar_clave(clave: str, guardado: str) -> bool:
 def autenticar(db: Session, correo: str, clave: str) -> Usuario | None:
     u = db.scalar(select(Usuario).where(Usuario.correo == correo.strip().lower(), Usuario.activo.is_(True)))
     return u if u and verificar_clave(clave, u.clave_hash) else None
+
+
+def usuarios_con_clave_por_defecto(db: Session) -> list[str]:
+    """Correos de usuarios activos que todavía entran con la clave publicada en el código."""
+    return [u.correo for u in db.scalars(select(Usuario).where(Usuario.activo.is_(True)))
+            if verificar_clave(CLAVE_POR_DEFECTO, u.clave_hash)]
 
 
 class NoAutenticado(Exception):

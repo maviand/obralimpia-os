@@ -238,16 +238,49 @@ def ruta_en_camino(token: str, pid: int, db: Session = Depends(get_db)):
     return volver(f"/ruta/{token}", ok="Cliente avisado: van en camino.")
 
 
+MAX_FOTOS = 6
+MAX_FOTO_BYTES = 8 * 1024 * 1024
+MAX_FIRMA_CHARS = 400_000
+_HEIC = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"}
+
+
+def _extension_imagen(b: bytes) -> str | None:
+    """Tipo real de la imagen según sus primeros bytes (el nombre o el Content-Type los pone quien sube)."""
+    if b[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "webp"
+    if b[4:8] == b"ftyp" and b[8:12] in _HEIC:
+        return "heic"
+    return None
+
+
+def _validar_firma(firma_png: str) -> str | None:
+    if not firma_png:
+        return None
+    if len(firma_png) > MAX_FIRMA_CHARS or not firma_png.startswith("data:image/png;base64,"):
+        raise HTTPException(400, "Firma no válida.")
+    return firma_png
+
+
 async def _guardar_fotos(fotos: list[UploadFile]) -> list[str]:
+    subidas = [f for f in (fotos or []) if f and f.filename]
+    if len(subidas) > MAX_FOTOS:
+        raise HTTPException(400, f"Máximo {MAX_FOTOS} fotos por envío.")
     FOTOS.mkdir(parents=True, exist_ok=True)
     rutas = []
-    for f in fotos or []:
-        if not f or not f.filename:
-            continue
-        contenido = await f.read()
+    for f in subidas:
+        contenido = await f.read(MAX_FOTO_BYTES + 1)  # nunca se lee más del límite
         if not contenido:
             continue
-        nombre = f"{hoy():%Y%m%d}-{secrets.token_hex(6)}.jpg"
+        if len(contenido) > MAX_FOTO_BYTES:
+            raise HTTPException(413, f"Cada foto puede pesar hasta {MAX_FOTO_BYTES // (1024 * 1024)} MB.")
+        ext = _extension_imagen(contenido)
+        if ext is None:
+            raise HTTPException(400, "Solo se aceptan fotos (JPG, PNG, WEBP o HEIC).")
+        nombre = f"{hoy():%Y%m%d}-{secrets.token_hex(6)}.{ext}"
         (FOTOS / nombre).write_bytes(contenido)
         rutas.append(f"/fotos/{nombre}")
     return rutas
@@ -263,7 +296,7 @@ async def ruta_completar(token: str, pid: int, firma_nombre: str = Form(...), fi
         raise HTTPException(404)
     if p.tipo != "entrega" and not ticket.strip():
         return volver(f"/ruta/{token}", error="Falta el número del ticket de vertido.")
-    despacho.completar_parada(db, p, firma_nombre=firma_nombre, firma_png=firma_png or None,
+    despacho.completar_parada(db, p, firma_nombre=firma_nombre, firma_png=_validar_firma(firma_png),
                               fotos=await _guardar_fotos(fotos), ticket_vertido=ticket.strip() or None,
                               peso_t=float(peso_t) if peso_t.strip() else None,
                               lat=float(lat) if lat else None, lng=float(lng) if lng else None)

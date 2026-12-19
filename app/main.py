@@ -15,9 +15,9 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.auth import NoAutenticado, autenticar
+from app.auth import NoAutenticado, autenticar, usuarios_con_clave_por_defecto
 from app.config import BASE_DIR, settings
-from app.db import get_db, init_db
+from app.db import get_db, init_db, session_scope
 from app.routers import comercial, control, finanzas, operacion
 from app.web import render
 
@@ -29,6 +29,12 @@ async def ciclo(app: FastAPI):
     if settings.modo == "live" and settings.secret_key.startswith("cambie"):
         raise RuntimeError("En modo live hay que fijar SECRET_KEY (una clave larga y aleatoria).")
     init_db()
+    if settings.modo == "live":
+        with session_scope() as db:
+            pendientes = usuarios_con_clave_por_defecto(db)
+        if pendientes:
+            raise RuntimeError("En modo live estos usuarios aún tienen la clave por defecto publicada en el código; "
+                               "cámbiela en Ajustes (o reinicie la base) antes de arrancar: " + ", ".join(pendientes))
     programador = None
     # OBRALIMPIA_BOTS=0 apaga el horario (útil en pruebas o si corre más de una copia de la app).
     if os.getenv("OBRALIMPIA_BOTS", "1") != "0":

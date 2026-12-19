@@ -14,7 +14,8 @@ from sqlalchemy import delete, select
 
 from app import config as C
 from app import contabilidad as conta
-from app.auth import hash_clave
+from app.auth import CLAVE_POR_DEFECTO, hash_clave
+from app.config import settings
 from app.bots import crm, cumplimiento
 from app.core import guardar_ajuste, hoy, leer_ajuste
 from app.db import Base, init_db, session_scope
@@ -59,7 +60,6 @@ def datos_fijos(db) -> None:
         db.flush()
         db.add(SitioVertido(nombre="Vertedero de Higüey", lat=VERTEDERO_HIGUEY[0], lng=VERTEDERO_HIGUEY[1],
                             tarifa_carga=3000, horario="Confirmar", proveedor_id=prov.id))
-    clave = os.environ.get("CLAVE_INICIAL", "obralimpia2027")
     for nombre, correo, rol, areas in [
         ("Supervisor de operaciones", "supervisor@obralimpia.com.do", "supervisor",
          ["credito", "precios", "flota", "proveedores", "cumplimiento", "cobros", "fiscal", "ruta"]),
@@ -69,8 +69,18 @@ def datos_fijos(db) -> None:
         ("Contador", "contador@obralimpia.com.do", "contador", []),
     ]:
         if db.scalar(select(Usuario).where(Usuario.correo == correo)) is None:
-            db.add(Usuario(nombre=nombre, correo=correo, rol=rol, areas=areas, clave_hash=hash_clave(clave)))
+            db.add(Usuario(nombre=nombre, correo=correo, rol=rol, areas=areas,
+                           clave_hash=hash_clave(clave_inicial())))
     db.flush()
+
+
+def clave_inicial() -> str:
+    """Clave con la que se crean los usuarios. En modo live exige una propia (12+ caracteres, no la publicada)."""
+    clave = os.environ.get("CLAVE_INICIAL", "")
+    if settings.modo == "live" and (len(clave) < 12 or clave == CLAVE_POR_DEFECTO):
+        raise RuntimeError("En modo live hay que definir CLAVE_INICIAL con una clave propia de 12 caracteres o más "
+                           "(no la que aparece en el README) antes de crear los usuarios.")
+    return clave or CLAVE_POR_DEFECTO
 
 
 def datos_demo(db) -> None:

@@ -91,15 +91,22 @@ def _avisar_por_whatsapp(db: Session, a: Aprobacion) -> None:
         enviar(db, "whatsapp", tel, texto, bot="aprobaciones", relacion=f"aprobacion:{a.id}")
 
 
-COMANDO = re.compile(r"^\s*(s[ií]|si|ok|aprobar|aprobado|no|rechazar|rechazado)\s*#?\s*(\d+)\b(.*)$", re.I | re.S)
+# Aprobar exige el mensaje completo ("SÍ 12"): una frase como "sí 2 cajas de 20" no puede aprobar la #2.
+# Rechazar admite motivo después del número: equivocarse ahí solo frena una acción, nunca la ejecuta.
+APROBAR = re.compile(r"^\s*(?:s[ií]|ok|aprobar|aprobado)\s*#?\s*(\d+)\s*[.!]?\s*$", re.I)
+RECHAZAR = re.compile(r"^\s*(?:no|rechazar|rechazado)\s*#?\s*(\d+)\b(.*)$", re.I | re.S)
 
 
 def comando_whatsapp(db: Session, usuario, texto: str) -> str | None:
     """'SÍ 12' aprueba, 'NO 12 motivo' rechaza. Devuelve la respuesta, o None si el texto no es un comando."""
-    m = COMANDO.match(texto or "")
-    if not m:
-        return None
-    verbo, aid, resto = m.group(1).lower(), int(m.group(2)), m.group(3).strip()
+    m = APROBAR.match(texto or "")
+    if m:
+        aprobar, aid, resto = True, int(m.group(1)), ""
+    else:
+        m = RECHAZAR.match(texto or "")
+        if not m:
+            return None
+        aprobar, aid, resto = False, int(m.group(1)), m.group(2).strip()
     a = db.get(Aprobacion, aid)
     if a is None:
         return f"No encuentro la aprobación #{aid}."
@@ -107,7 +114,6 @@ def comando_whatsapp(db: Session, usuario, texto: str) -> str | None:
         return f"La #{aid} ya estaba {a.estado} ({a.decidida_por or ''})."
     if not (usuario.rol == "supervisor" or a.area in (usuario.areas or [])):
         return f"La #{aid} es del área {AREAS.get(a.area, a.area)}; su usuario no la aprueba."
-    aprobar = not verbo.startswith(("no", "rech"))
     decidir(db, a, aprobar, f"{usuario.nombre} (WhatsApp)", resto or None)
     return f"#{aid} {'aprobada' if aprobar else 'rechazada'}." + (f" {a.resultado}" if a.resultado else "")
 
